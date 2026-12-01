@@ -59,7 +59,7 @@ export async function estimateFoodWithGemini(
     return {
       ok: false,
       error:
-        "Saknar GEMINI_API_KEY. Skapa en gratis nyckel på aistudio.google.com och lägg den i .env.local.",
+        "Saknar GEMINI_API_KEY. Lokalt läggs den i .env.local. I produktion läggs den som miljövariabel i Vercel, och sedan behövs en ny deploy.",
     };
   }
 

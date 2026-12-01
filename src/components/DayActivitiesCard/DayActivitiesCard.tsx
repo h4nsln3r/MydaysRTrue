@@ -409,7 +409,7 @@ export function DayActivitiesCard({
   }
 
   const showSaveSpinner = savingOrder || listBusy;
-  const nutrition = dayFoodTotals(meals, snacks, [intake.shake]);
+  const nutrition = dayFoodTotals(meals, snacks, [intake.shake, intake.fruit]);
 
   const showControls =
     addWeekday != null || showSaveSpinner || localItems.length > 0;

@@ -14,6 +14,8 @@ import {
   INTAKE_LABEL,
   INTAKE_REQUIRES_DESCRIPTION,
   applicableIntakeKinds,
+  intakeMacroFoodKind,
+  intakeTracksMacros,
   type IntakeEntry,
   type IntakeKind,
 } from "@/lib/intake";
@@ -139,7 +141,7 @@ export function IntakeCard({ date, intake }: Props) {
                         {entry.description || (
                           <span className={styles.descriptionMuted}>Done</span>
                         )}
-                        {kind === "shake" &&
+                        {intakeTracksMacros(kind) &&
                         foodMacroLabel(entry.calories, entry.proteinG)
                           ? ` · ${foodMacroLabel(entry.calories, entry.proteinG)}`
                           : null}
@@ -256,10 +258,9 @@ function IntakeForm({ kind, date, initial, onCancel, onSaved }: IntakeFormProps)
         return;
       }
     }
-    const macros =
-      kind === "shake"
-        ? parseFoodMacros(calories, protein)
-        : { ok: true as const, calories: null, proteinG: null };
+    const macros = intakeTracksMacros(kind)
+      ? parseFoodMacros(calories, protein)
+      : { ok: true as const, calories: null, proteinG: null };
     if (!macros.ok) {
       setError(macros.error);
       return;
@@ -355,15 +356,15 @@ function IntakeForm({ kind, date, initial, onCancel, onSaved }: IntakeFormProps)
         </div>
       ) : null}
 
-      {kind === "shake" ? (
+      {intakeTracksMacros(kind) ? (
         <FoodMacroFields
           description={description}
-          foodKind="shake"
+          foodKind={intakeMacroFoodKind(kind)}
           onDescription={setDescription}
           calories={calories}
           protein={protein}
           disabled={pending}
-          resetKey={`${date}:shake:${initial?.id ?? "new"}`}
+          resetKey={`${date}:${kind}:${initial?.id ?? "new"}`}
           onCalories={setCalories}
           onProtein={setProtein}
         />

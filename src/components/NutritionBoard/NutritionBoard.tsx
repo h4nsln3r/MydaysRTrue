@@ -30,16 +30,17 @@ export function NutritionBoard({
 }: Props) {
   if (!showMeals && !showSnacks && !showIntake) return null;
 
-  const shake = showIntake ? intake.shake : null;
+  const macroIntake = showIntake ? [intake.shake, intake.fruit] : [];
   const nutrition = dayFoodTotals(
     showMeals ? meals : null,
     showSnacks ? snacks : null,
-    shake ? [shake] : [],
+    macroIntake,
   );
-  const shakeHasNumbers =
-    shake != null && (shake.calories != null || shake.proteinG != null);
+  const intakeHasNumbers = macroIntake.some(
+    (entry) => entry != null && (entry.calories != null || entry.proteinG != null),
+  );
   const showDayTotal =
-    nutrition != null && (shakeHasNumbers || (!showMeals && !showSnacks));
+    nutrition != null && (intakeHasNumbers || (!showMeals && !showSnacks));
 
   return (
     <div className={styles.board}>

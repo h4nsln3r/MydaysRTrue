@@ -6,6 +6,7 @@ import {
   INTAKE_HAS_WATER,
   INTAKE_LABEL,
   INTAKE_REQUIRES_DESCRIPTION,
+  intakeTracksMacros,
   type IntakeKind,
 } from "@/lib/intake";
 import { parseFoodMacros } from "@/lib/meal-log";
@@ -61,13 +62,12 @@ export async function saveIntakeAction(input: {
     return { ok: false, error: "Max 5000 ml per entry." };
   }
 
-  const macros =
-    input.kind === "shake"
-      ? parseFoodMacros(
-          input.calories == null ? "" : String(input.calories),
-          input.proteinG == null ? "" : String(input.proteinG),
-        )
-      : { ok: true as const, calories: null, proteinG: null };
+  const macros = intakeTracksMacros(input.kind)
+    ? parseFoodMacros(
+        input.calories == null ? "" : String(input.calories),
+        input.proteinG == null ? "" : String(input.proteinG),
+      )
+    : { ok: true as const, calories: null, proteinG: null };
   if (!macros.ok) return macros;
 
   const supabase = await createClient();

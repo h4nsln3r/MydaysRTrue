@@ -6,7 +6,7 @@ import {
   type FoodMacroPoint,
 } from "@/lib/food-macros";
 
-/** Calories and protein from meals, snacks and shakes in a date range. */
+/** Calories and protein from meals, snacks, fruit and shakes in a date range. */
 export async function getFoodMacrosInRange(
   userId: string,
   start: string,
@@ -30,7 +30,7 @@ export async function getFoodMacrosInRange(
       .from("intake_entries")
       .select("local_date, calories, protein_g")
       .eq("user_id", userId)
-      .eq("kind", "shake")
+      .in("kind", ["fruit", "shake"])
       .gte("local_date", start)
       .lte("local_date", end),
   ]);

@@ -80,10 +80,19 @@ export interface IntakeEntry {
   /** Water-only kinds (currently `creatine` and `shake`). 0 if no water logged. */
   waterMl: number;
   waterLogId: string | null;
-  /** Shake only. Null when the field was left empty. */
+  /** Fruit and shake. Null when the field was left empty. */
   calories: number | null;
-  /** Shake only, in grams. Null when the field was left empty. */
+  /** Fruit and shake, in grams. Null when the field was left empty. */
   proteinG: number | null;
+}
+
+/** Fruit is mostly calories. Shake tracks both. Protein may be left empty. */
+export function intakeTracksMacros(kind: IntakeKind): boolean {
+  return kind === "fruit" || kind === "shake";
+}
+
+export function intakeMacroFoodKind(kind: IntakeKind): "food" | "shake" {
+  return kind === "shake" ? "shake" : "food";
 }
 
 /** True if the given YYYY-MM-DD falls on Saturday/Sunday. */

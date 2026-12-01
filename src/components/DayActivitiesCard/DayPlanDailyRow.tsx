@@ -59,6 +59,8 @@ import {
   INTAKE_DESCRIPTION_PLACEHOLDER,
   INTAKE_HAS_WATER,
   INTAKE_REQUIRES_DESCRIPTION,
+  intakeMacroFoodKind,
+  intakeTracksMacros,
   type IntakeKind,
 } from "@/lib/intake";
 import { formatTime } from "@/lib/date";
@@ -920,7 +922,7 @@ function IntakePlanRow(
   const done = Boolean(entry);
   const hasWater = INTAKE_HAS_WATER[kind];
   const requiresDescription = INTAKE_REQUIRES_DESCRIPTION[kind];
-  const isShake = kind === "shake";
+  const hasMacros = intakeTracksMacros(kind);
   const [description, setDescription] = useState(entry?.description ?? "");
   const [waterMl, setWaterMl] = useState(
     entry?.waterMl ? String(entry.waterMl) : "",
@@ -941,7 +943,7 @@ function IntakePlanRow(
     ? [
         entry.description,
         entry.waterMl > 0 ? formatMl(entry.waterMl) : null,
-        isShake ? foodMacroLabel(entry.calories, entry.proteinG) : null,
+        hasMacros ? foodMacroLabel(entry.calories, entry.proteinG) : null,
       ]
         .filter(Boolean)
         .join(" · ") || "Klart"
@@ -957,7 +959,7 @@ function IntakePlanRow(
         return;
       }
     }
-    const macros = isShake
+    const macros = hasMacros
       ? parseFoodMacros(calories, protein)
       : { ok: true as const, calories: null, proteinG: null };
     if (!macros.ok) {
@@ -1031,15 +1033,15 @@ function IntakePlanRow(
           disabled={pending}
         />
       ) : null}
-      {isShake ? (
+      {hasMacros ? (
         <FoodMacroFields
           description={description}
-          foodKind="shake"
+          foodKind={intakeMacroFoodKind(kind)}
           onDescription={setDescription}
           calories={calories}
           protein={protein}
           disabled={pending}
-          resetKey={`${date}:shake:${entry?.id ?? "new"}`}
+          resetKey={`${date}:${kind}:${entry?.id ?? "new"}`}
           onCalories={setCalories}
           onProtein={setProtein}
         />
@@ -1063,7 +1065,7 @@ function IntakePlanRow(
           {description !== (entry?.description ?? "") ||
           (hasWater &&
             waterMl !== (entry?.waterMl ? String(entry.waterMl) : "")) ||
-          (isShake &&
+          (hasMacros &&
             (calories !== foodMacroInput(entry?.calories) ||
               protein !== foodMacroInput(entry?.proteinG))) ? (
             <Button

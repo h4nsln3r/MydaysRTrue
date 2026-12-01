@@ -42,6 +42,7 @@ Regler:
 - För restaurangmat, använd typiska publicerade värden för just den produkten.
 - För hemlagad mat, uppskatta en normal portion och skriv i note att det är en uppskattning.
 - name är kort, utan antal, på svenska.
+- För frukt och bär är kalorier det viktiga. Protein är ofta lågt, men ska ändå vara ett heltal.
 - När listan nedan har samma livsmedel, använd de siffrorna exakt.
 
 Kända livsmedel:

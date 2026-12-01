@@ -41,6 +41,8 @@ import {
   INTAKE_LABEL,
   INTAKE_REQUIRES_DESCRIPTION,
   applicableIntakeKinds,
+  intakeMacroFoodKind,
+  intakeTracksMacros,
   type IntakeKind,
 } from "@/lib/intake";
 import type { WeekMealDay } from "@/lib/meal-box.server";
@@ -501,7 +503,7 @@ function IntakeKindForm({
   const [error, setError] = useState<string | null>(null);
   const hasWater = INTAKE_HAS_WATER[kind];
   const requiresDescription = INTAKE_REQUIRES_DESCRIPTION[kind];
-  const isShake = kind === "shake";
+  const hasMacros = intakeTracksMacros(kind);
 
   const save = () => {
     if (pending) return;
@@ -513,7 +515,7 @@ function IntakeKindForm({
         return;
       }
     }
-    const macros = isShake
+    const macros = hasMacros
       ? parseFoodMacros(calories, protein)
       : { ok: true as const, calories: null, proteinG: null };
     if (!macros.ok) {
@@ -587,15 +589,15 @@ function IntakeKindForm({
               disabled={pending}
             />
           ) : null}
-          {isShake ? (
+          {hasMacros ? (
             <FoodMacroFields
               description={description}
-              foodKind="shake"
+              foodKind={intakeMacroFoodKind(kind)}
               onDescription={setDescription}
               calories={calories}
               protein={protein}
               disabled={pending}
-              resetKey={`${date}:shake:new`}
+              resetKey={`${date}:${kind}:new`}
               onCalories={setCalories}
               onProtein={setProtein}
             />

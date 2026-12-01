@@ -188,7 +188,9 @@ function buildTrackerEntries(trackers: JournalDailyTrackers): JournalDisplayEntr
         : item.kind === "shake"
           ? note || "Shake"
           : note,
-      item.kind === "shake" ? foodMacroLabel(item.calories, item.proteinG) : null,
+      item.kind === "fruit" || item.kind === "shake"
+        ? foodMacroLabel(item.calories, item.proteinG)
+        : null,
     ]
       .filter(Boolean)
       .join(" · ");

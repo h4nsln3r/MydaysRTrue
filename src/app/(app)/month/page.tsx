@@ -29,12 +29,14 @@ import {
   monthlyTaskCompletions,
 } from "@/lib/tasks";
 import { todayLocalISO } from "@/lib/date";
+import { getFoodMacrosInRange } from "@/lib/food-macros.server";
 import { getWorkLogsInRange } from "@/lib/work.server";
 import { getLatestWeightLogBefore, getWeightLogsInRange } from "@/lib/weight.server";
 import { getLeavePeriodsInRange } from "@/lib/leave.server";
 import { getCompletionsInRange } from "@/lib/completions.server";
 import { isGigPlayed } from "@/lib/gigs";
 import { isLiveEventAttended } from "@/lib/live-events";
+import { FoodMacroOverview } from "@/components/FoodMacroOverview/FoodMacroOverview";
 import { PeriodInsights } from "@/components/PeriodInsights/PeriodInsights";
 import { WeightTrendChart } from "@/components/WeightTrendChart/WeightTrendChart";
 import {
@@ -44,6 +46,7 @@ import {
   insightSavingsFromTasks,
   insightSpendsFromEntries,
   insightWealth,
+  withFoodMacros,
 } from "@/lib/insights";
 import { liveMomentLabel } from "@/lib/insights.server";
 import { parsePeriodView, type PeriodView } from "@/lib/period-view";
@@ -90,7 +93,7 @@ export default async function MonthPage({ searchParams }: MonthPageProps) {
   const monthEnd = `${year}-${String(month).padStart(2, "0")}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`;
   const prev = shiftMonth(year, month, -1);
   const prevMonthStart = `${prev.year}-${String(prev.month).padStart(2, "0")}-01`;
-  const [summary, monthlyTasks, allCategories, monthMedia, monthLive, monthGigs, activity, workByDate, mealsRange, mediaContexts, savedRestaurants, leavePeriods, monthCompletions, previousFinance, weightLogs, priorWeightLog] =
+  const [summary, monthlyTasks, allCategories, monthMedia, monthLive, monthGigs, activity, workByDate, mealsRange, mediaContexts, savedRestaurants, leavePeriods, monthCompletions, previousFinance, weightLogs, priorWeightLog, foodMacros] =
     await Promise.all([
     getMonthSummary(user.id, year, month),
     getMonthTaskSummary(user.id, monthStart),
@@ -108,6 +111,7 @@ export default async function MonthPage({ searchParams }: MonthPageProps) {
     getMonthFinanceSnapshot(user.id, prevMonthStart),
     getWeightLogsInRange(user.id, monthStart, monthEnd),
     getLatestWeightLogBefore(user.id, monthStart),
+    getFoodMacrosInRange(user.id, monthStart, monthEnd),
   ]);
   const weeklyTasks = activity.weeks.flatMap((w) => w.tasks);
   const spendCategories =
@@ -154,12 +158,15 @@ export default async function MonthPage({ searchParams }: MonthPageProps) {
     start: monthStart,
     end: monthEnd,
     today,
-    days: insightDaysFromHabits({
-      days: summary.days,
-      workByDate,
-      leavePeriods,
-      today,
-    }),
+    days: withFoodMacros(
+      insightDaysFromHabits({
+        days: summary.days,
+        workByDate,
+        leavePeriods,
+        today,
+      }),
+      foodMacros,
+    ),
     sessions: activity.weeks
       .flatMap((week) =>
         doneTrainingSessions({
@@ -244,6 +251,14 @@ export default async function MonthPage({ searchParams }: MonthPageProps) {
 
       {view === "progress" ? (
         <>
+        <FoodMacroOverview
+          title="Mat den här månaden"
+          start={monthStart}
+          end={monthEnd}
+          today={today}
+          points={foodMacros}
+          grain="day"
+        />
         <MonthProgressBoard
             summary={summary}
             monthStart={monthStart}

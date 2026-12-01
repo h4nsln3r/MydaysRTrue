@@ -66,6 +66,7 @@ function CompareCard({
       </div>
 
       {row.spendLabel ? <p className={styles.cardSpend}>{row.spendLabel}</p> : null}
+      {row.foodLabel ? <p className={styles.cardSpend}>{row.foodLabel}</p> : null}
       {row.detail ? <p className={styles.cardDetail}>{row.detail}</p> : null}
     </li>
   );

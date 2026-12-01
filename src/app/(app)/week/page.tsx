@@ -52,6 +52,8 @@ import { WeekCompletionsList } from "./WeekCompletionsList";
 import { monthlyTasksWithWeekCompletions } from "@/lib/monthly-bills";
 
 import { WeekNav } from "@/components/WeekNav/WeekNav";
+import { getFoodMacrosInRange } from "@/lib/food-macros.server";
+import { FoodMacroOverview } from "@/components/FoodMacroOverview/FoodMacroOverview";
 import { PeriodInsights } from "@/components/PeriodInsights/PeriodInsights";
 import { WeekReview } from "@/components/WeekReview/WeekReview";
 import {
@@ -61,6 +63,7 @@ import {
   insightMonthlyExpensesFromTasks,
   insightSavingsFromTasks,
   insightSpendsFromEntries,
+  withFoodMacros,
 } from "@/lib/insights";
 import { getAttendedLiveMoments } from "@/lib/insights.server";
 import { buildWeekReview } from "@/lib/week-review";
@@ -118,6 +121,7 @@ export default async function WeekPage({ searchParams }: WeekPageProps) {
     tripByDate,
     leavePeriods,
     liveMoments,
+    foodMacros,
   ] = await Promise.all([
     getWeeklySummary(user.id, start),
     getWeekHabitSummary(user.id, start),
@@ -141,6 +145,7 @@ export default async function WeekPage({ searchParams }: WeekPageProps) {
     getTripDaysInRange(user.id, start, addDaysISO(start, 6)),
     getLeavePeriodsInRange(user.id, start, addDaysISO(start, 6)),
     getAttendedLiveMoments(user.id, start, addDaysISO(start, 6)),
+    getFoodMacrosInRange(user.id, start, addDaysISO(start, 6)),
   ]);
 
   const journalWeek = await getWeekJournalSummary(user.id, {
@@ -162,12 +167,15 @@ export default async function WeekPage({ searchParams }: WeekPageProps) {
     start,
     end: weekEnd,
     today,
-    days: insightDaysFromHabits({
-      days: habitWeek.days,
-      workByDate,
-      leavePeriods,
-      today,
-    }),
+    days: withFoodMacros(
+      insightDaysFromHabits({
+        days: habitWeek.days,
+        workByDate,
+        leavePeriods,
+        today,
+      }),
+      foodMacros,
+    ),
     sessions: doneTrainingSessions({
       gym: gymWeek.sessions,
       cardio: cardioWeek.sessions,
@@ -232,6 +240,14 @@ export default async function WeekPage({ searchParams }: WeekPageProps) {
 
       {view === "progress" ? (
         <>
+          <FoodMacroOverview
+            title="Mat den här veckan"
+            start={start}
+            end={weekEnd}
+            today={today}
+            points={foodMacros}
+            grain="day"
+          />
           <PeriodInsights model={weekInsights} />
           <WeekReview model={weekReview} today={today} />
           <WeekCompletionsList weekStart={start} completions={weekCompletions} />

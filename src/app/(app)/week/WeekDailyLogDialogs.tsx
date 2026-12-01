@@ -455,6 +455,7 @@ export function WeekSnackLogDialog({
           waterMl={waterMl}
           drinkNote={drinkNote}
           rating={rating}
+          description={description}
           calories={calories}
           protein={protein}
           disabled={pending}
@@ -588,6 +589,9 @@ function IntakeKindForm({
           ) : null}
           {isShake ? (
             <FoodMacroFields
+              description={description}
+              foodKind="shake"
+              onDescription={setDescription}
               calories={calories}
               protein={protein}
               disabled={pending}

@@ -357,6 +357,9 @@ function IntakeForm({ kind, date, initial, onCancel, onSaved }: IntakeFormProps)
 
       {kind === "shake" ? (
         <FoodMacroFields
+          description={description}
+          foodKind="shake"
+          onDescription={setDescription}
           calories={calories}
           protein={protein}
           disabled={pending}

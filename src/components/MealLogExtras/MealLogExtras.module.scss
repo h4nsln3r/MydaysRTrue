@@ -12,9 +12,40 @@
     border: 1px solid $color-line;
 }
 
+.toggleRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 8px;
+}
+
+.suggest {
+    flex: none;
+    padding: 4px 10px;
+    border-radius: $radius-pill;
+    border: 1px solid $color-line;
+    background: $color-ink;
+    color: $color-cream;
+    font-family: $font-sans;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        color: $color-orange-bright;
+        border-color: $color-orange-bright;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+}
+
 .toggle {
     display: flex;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     align-items: center;
     justify-content: space-between;
     gap: $space-2;
@@ -100,6 +131,10 @@
     color: $color-fog;
     font-size: 0.75rem;
     font-family: $font-mono;
+}
+
+.assistHidden {
+    display: none;
 }
 
 .ratingField {

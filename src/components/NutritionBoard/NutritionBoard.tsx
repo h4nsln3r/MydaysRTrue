@@ -2,6 +2,7 @@ import { IntakeCard } from "@/components/IntakeCard/IntakeCard";
 import { MealsCard } from "@/components/MealsCard/MealsCard";
 import type { DailySnacks, MealBoxStockItem, MealEntry, MealKey, MealRestaurant } from "@/lib/habits";
 import type { IntakeEntry, IntakeKind } from "@/lib/intake";
+import { dayFoodTotals } from "@/lib/meal-log";
 import styles from "./NutritionBoard.module.scss";
 
 interface Props {
@@ -29,8 +30,30 @@ export function NutritionBoard({
 }: Props) {
   if (!showMeals && !showSnacks && !showIntake) return null;
 
+  const shake = showIntake ? intake.shake : null;
+  const nutrition = dayFoodTotals(
+    showMeals ? meals : null,
+    showSnacks ? snacks : null,
+    shake ? [shake] : [],
+  );
+  const shakeHasNumbers =
+    shake != null && (shake.calories != null || shake.proteinG != null);
+  const showDayTotal =
+    nutrition != null && (shakeHasNumbers || (!showMeals && !showSnacks));
+
   return (
     <div className={styles.board}>
+      {showDayTotal ? (
+        <p className={styles.dayTotal}>
+          <span className={styles.dayTotalLabel}>Idag</span>
+          <span>{nutrition.label}</span>
+          {nutrition.missing > 0 ? (
+            <span className={styles.dayTotalMissing}>
+              saknas på {nutrition.missing}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
       {showMeals || showSnacks ? (
         <MealsCard
           date={date}

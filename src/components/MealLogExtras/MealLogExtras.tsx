@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/Input/Input";
+import { FoodMacroAssist } from "@/components/FoodMacroAssist/FoodMacroAssist";
 import { DRINK_NOTE_MAX, FOOD_RATING_MAX, FOOD_RATING_MIN } from "@/lib/meal-log";
+import type { SavedFoodKind } from "@/lib/saved-foods";
 import styles from "./MealLogExtras.module.scss";
 
 const WATER_PRESETS = [200, 330, 500];
@@ -20,6 +22,10 @@ interface MealLogExtrasProps {
   disabled?: boolean;
   /** Remount-style reset when the logged meal or day changes. */
   resetKey: string;
+  /** When set, saved foods and Gemini can fill calories and protein. */
+  description?: string;
+  foodKind?: SavedFoodKind;
+  onDescription?: (value: string) => void;
   onWaterMl: (value: string) => void;
   onDrinkNote: (value: string) => void;
   onRating: (value: string) => void;
@@ -35,6 +41,9 @@ export function MealLogExtras({
   protein,
   disabled = false,
   resetKey,
+  description,
+  foodKind = "food",
+  onDescription,
   onWaterMl,
   onDrinkNote,
   onRating,
@@ -166,6 +175,9 @@ export function MealLogExtras({
         protein={protein}
         disabled={disabled}
         resetKey={resetKey}
+        description={description}
+        foodKind={foodKind}
+        onDescription={onDescription}
         onCalories={onCalories}
         onProtein={onProtein}
       />
@@ -178,6 +190,9 @@ interface FoodMacroFieldsProps {
   protein: string;
   disabled?: boolean;
   resetKey: string;
+  description?: string;
+  foodKind?: SavedFoodKind;
+  onDescription?: (value: string) => void;
   onCalories: (value: string) => void;
   onProtein: (value: string) => void;
 }
@@ -188,12 +203,33 @@ export function FoodMacroFields({
   protein,
   disabled = false,
   resetKey,
+  description,
+  foodKind = "food",
+  onDescription,
   onCalories,
   onProtein,
 }: FoodMacroFieldsProps) {
   const [open, setOpen] = useState(
     () => calories.trim() !== "" || protein.trim() !== "",
   );
+  const [suggestNonce, setSuggestNonce] = useState(0);
+  const edited = useRef(false);
+  const resetSeen = useRef(resetKey);
+  const baselineDescription = useRef(description ?? "");
+  const trackedDescription = useRef(description ?? "");
+  const assist = description != null;
+
+  if (resetSeen.current !== resetKey) {
+    resetSeen.current = resetKey;
+    baselineDescription.current = description ?? "";
+    trackedDescription.current = description ?? "";
+    edited.current = false;
+  }
+  if ((description ?? "") !== trackedDescription.current) {
+    trackedDescription.current = description ?? "";
+    edited.current = false;
+  }
+  const armed = (description ?? "") !== baselineDescription.current;
 
   useEffect(() => {
     setOpen(calories.trim() !== "" || protein.trim() !== "");
@@ -201,51 +237,101 @@ export function FoodMacroFields({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
 
+  useEffect(() => {
+    if (calories.trim() !== "" || protein.trim() !== "") setOpen(true);
+  }, [calories, protein]);
+
+  const canSuggest = assist && description.trim().length >= 2;
+
   return (
     <section className={styles.extra}>
-      <button
-        type="button"
-        className={styles.toggle}
-        aria-expanded={open}
-        onClick={() => setOpen((next) => !next)}
-        disabled={disabled}
-      >
-        <span>Kalorier och protein</span>
-        <span className={styles.chevron} aria-hidden>
-          {open ? "▴" : "▾"}
-        </span>
-      </button>
-      {open ? (
-        <div className={styles.body}>
-          <div className={styles.macroRow}>
-            <Input
-              label="Kalorier"
-              type="number"
-              min={0}
-              max={20000}
-              step={1}
-              inputMode="numeric"
-              value={calories}
-              onChange={(e) => onCalories(e.target.value)}
-              placeholder="0"
-              suffix="kcal"
+      <div className={styles.toggleRow}>
+        <button
+          type="button"
+          className={styles.toggle}
+          aria-expanded={open}
+          onClick={() => setOpen((next) => !next)}
+          disabled={disabled}
+        >
+          <span>Kalorier och protein</span>
+          <span className={styles.chevron} aria-hidden>
+            {open ? "▴" : "▾"}
+          </span>
+        </button>
+        {canSuggest ? (
+          <button
+            type="button"
+            className={styles.suggest}
+            disabled={disabled}
+            onClick={() => {
+              setOpen(true);
+              setSuggestNonce((nonce) => nonce + 1);
+            }}
+          >
+            Föreslå
+          </button>
+        ) : null}
+      </div>
+      {assist || open ? (
+        <div className={open ? styles.body : styles.assistHidden}>
+          {assist ? (
+            <FoodMacroAssist
+              description={description}
+              kind={foodKind}
+              calories={calories}
+              protein={protein}
               disabled={disabled}
+              armed={armed}
+              allowAuto={!edited.current}
+              suggestNonce={suggestNonce}
+              onCalories={onCalories}
+              onProtein={onProtein}
+              onDescription={onDescription}
             />
-            <Input
-              label="Protein"
-              type="number"
-              min={0}
-              max={1000}
-              step={1}
-              inputMode="numeric"
-              value={protein}
-              onChange={(e) => onProtein(e.target.value)}
-              placeholder="0"
-              suffix="g"
-              disabled={disabled}
-            />
-          </div>
-          <p className={styles.hint}>Valfritt. Fyll i en, båda eller ingen.</p>
+          ) : null}
+          {open ? (
+            <>
+              <div className={styles.macroRow}>
+                <Input
+                  label="Kalorier"
+                  type="number"
+                  min={0}
+                  max={20000}
+                  step={1}
+                  inputMode="numeric"
+                  value={calories}
+                  onChange={(e) => {
+                    edited.current = true;
+                    onCalories(e.target.value);
+                  }}
+                  placeholder="0"
+                  suffix="kcal"
+                  disabled={disabled}
+                />
+                <Input
+                  label="Protein"
+                  type="number"
+                  min={0}
+                  max={1000}
+                  step={1}
+                  inputMode="numeric"
+                  value={protein}
+                  onChange={(e) => {
+                    edited.current = true;
+                    onProtein(e.target.value);
+                  }}
+                  placeholder="0"
+                  suffix="g"
+                  disabled={disabled}
+                />
+              </div>
+              <p className={styles.hint}>
+                {assist
+                  ? "Sparade saker fylls i av sig själva. Föreslå frågar Gemini."
+                  : "Valfritt. Fyll i en, båda eller ingen."}
+              </p>
+            </>
+          ) : null}
         </div>
       ) : null}
     </section>

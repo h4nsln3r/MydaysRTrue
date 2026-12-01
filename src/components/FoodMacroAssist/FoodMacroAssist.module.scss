@@ -1,0 +1,96 @@
+@use "abstracts" as *;
+
+.assist {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: stretch;
+    border-radius: $radius-pill;
+    border: 1px solid $color-line;
+    background: $color-ink;
+    overflow: hidden;
+}
+
+.chipMain {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 6px 8px 6px 12px;
+    background: transparent;
+    border: 0;
+    color: $color-cream;
+    font-family: $font-sans;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        color: $color-orange-bright;
+    }
+}
+
+.chipMeta {
+    color: $color-fog;
+    font-family: $font-mono;
+    font-size: 0.68rem;
+    font-weight: 500;
+}
+
+.chipRemove {
+    padding: 0 10px;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid $color-line;
+    color: $color-fog;
+    font-size: 0.9rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        color: $color-danger;
+    }
+}
+
+.hint {
+    margin: 0;
+    color: $color-fog;
+    font-size: 0.75rem;
+    font-family: $font-mono;
+}
+
+.error {
+    margin: 0;
+    color: $color-danger;
+    font-size: 0.75rem;
+}
+
+.save {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    color: $color-orange-bright;
+    font-family: $font-sans;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+
+    &:hover:not(:disabled) {
+        text-decoration: underline;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+}

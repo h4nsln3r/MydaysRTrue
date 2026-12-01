@@ -194,6 +194,7 @@ export function MealForm({
         waterMl={waterMl}
         drinkNote={drinkNote}
         rating={rating}
+        description={description}
         calories={calories}
         protein={protein}
         disabled={pending}

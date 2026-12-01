@@ -1699,6 +1699,39 @@ export interface Database {
         };
         Relationships: [];
       };
+      saved_foods: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          kind: "food" | "shake";
+          calories: number | null;
+          protein_g: number | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          kind: "food" | "shake";
+          calories?: number | null;
+          protein_g?: number | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          kind?: "food" | "shake";
+          calories?: number | null;
+          protein_g?: number | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       habit_checks: {
         Row: {
           id: string;

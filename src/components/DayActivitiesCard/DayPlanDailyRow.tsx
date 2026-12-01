@@ -659,6 +659,7 @@ function MealPlanRow(
             waterMl={waterMl}
             drinkNote={drinkNote}
             rating={rating}
+            description={description}
             calories={calories}
             protein={protein}
             disabled={pending}
@@ -687,6 +688,7 @@ function MealPlanRow(
             waterMl={waterMl}
             drinkNote={drinkNote}
             rating={rating}
+            description={description}
             calories={calories}
             protein={protein}
             disabled={pending}
@@ -847,6 +849,7 @@ function SnackPlanRow(
         waterMl={waterMl}
         drinkNote={drinkNote}
         rating={rating}
+        description={description}
         calories={calories}
         protein={protein}
         disabled={pending}
@@ -1030,6 +1033,9 @@ function IntakePlanRow(
       ) : null}
       {isShake ? (
         <FoodMacroFields
+          description={description}
+          foodKind="shake"
+          onDescription={setDescription}
           calories={calories}
           protein={protein}
           disabled={pending}

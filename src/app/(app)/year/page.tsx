@@ -21,14 +21,16 @@ import {
   getYearFinanceSnapshots,
   getYearSavingsTransfers,
 } from "@/lib/tasks.server";
+import { getFoodMacrosInRange } from "@/lib/food-macros.server";
 import { todayLocalISO } from "@/lib/date";
 import { isGigPlayed } from "@/lib/gigs";
 import { isLiveEventAttended } from "@/lib/live-events";
+import { FoodMacroOverview } from "@/components/FoodMacroOverview/FoodMacroOverview";
 import { PeriodInsights } from "@/components/PeriodInsights/PeriodInsights";
 import { WeightTrendChart } from "@/components/WeightTrendChart/WeightTrendChart";
 import { FinanceYearChart } from "@/components/FinanceYearChart/FinanceYearChart";
 import { SavingsYearChart } from "@/components/SavingsYearChart/SavingsYearChart";
-import { buildPeriodInsights, insightDaysFromMovement } from "@/lib/insights";
+import { buildPeriodInsights, insightDaysFromMovement, withFoodMacros } from "@/lib/insights";
 import {
   getYearInsightExtras,
   getYearMovement,
@@ -67,7 +69,7 @@ export default async function YearPage({ searchParams }: YearPageProps) {
   }
   if (year > currentYear) year = currentYear;
 
-  const [yearMedia, yearLive, yearGigs, yearRestaurants, yearLeave, codingProjects, yearMovement, yearExtras, weightLogs, financeSnapshots, savingsTransfers] =
+  const [yearMedia, yearLive, yearGigs, yearRestaurants, yearLeave, codingProjects, yearMovement, yearExtras, weightLogs, financeSnapshots, savingsTransfers, foodMacros] =
     await Promise.all([
       getYearMedia(user.id, year),
       getYearLiveEvents(user.id, year),
@@ -80,6 +82,7 @@ export default async function YearPage({ searchParams }: YearPageProps) {
       getWeightLogsInRange(user.id, `${year}-01-01`, `${year}-12-31`),
       getYearFinanceSnapshots(user.id, year),
       getYearSavingsTransfers(user.id, year),
+      getFoodMacrosInRange(user.id, `${year}-01-01`, `${year}-12-31`),
     ]);
   const canGoForward = year < currentYear;
   const yearCompletions = filterCompletionsForYear(
@@ -98,7 +101,10 @@ export default async function YearPage({ searchParams }: YearPageProps) {
     start: `${year}-01-01`,
     end: `${year}-12-31`,
     today,
-    days: insightDaysFromMovement(yearMovement, yearLeave.periods, today),
+    days: withFoodMacros(
+      insightDaysFromMovement(yearMovement, yearLeave.periods, today),
+      foodMacros,
+    ),
     sessions: yearExtras.sessions,
     moments: [
       ...yearLive.events
@@ -184,7 +190,19 @@ export default async function YearPage({ searchParams }: YearPageProps) {
         today={today}
       />
 
-      {view === "progress" ? <PeriodInsights model={yearInsights} /> : null}
+      {view === "progress" ? (
+        <>
+          <FoodMacroOverview
+            title="Mat i år"
+            start={`${year}-01-01`}
+            end={`${year}-12-31`}
+            today={today}
+            points={foodMacros}
+            grain="month"
+          />
+          <PeriodInsights model={yearInsights} />
+        </>
+      ) : null}
 
       <section className={styles.section}>
         <header className={styles.sectionHeader}>

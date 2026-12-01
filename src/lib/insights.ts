@@ -24,6 +24,7 @@ import {
   SAVINGS_TRANSFER_TASKS,
   type MonthlyFinanceSnapshot,
 } from "@/lib/monthly-finance";
+import { foodMacroLabel } from "@/lib/meal-log";
 import { MOOD_LABEL, type MoodKey } from "@/lib/mood";
 import { monthlyTaskCompletions, type MonthlyTaskForMonth } from "@/lib/tasks";
 import type { WorkDailyLog, WorkKind } from "@/lib/work";
@@ -91,6 +92,9 @@ export interface InsightDay {
   workKind: WorkKind | null;
   leaveKind: LeavePeriod["kind"] | null;
   leaveTitle: string | null;
+  /** Logged calories for the day. Absent when nothing was filled in. */
+  calories?: number;
+  proteinG?: number;
 }
 
 export interface InsightSlice {
@@ -123,6 +127,7 @@ export interface InsightRow {
   steps: number;
   sessions: number;
   spendLabel: string | null;
+  foodLabel: string | null;
   detail: string;
   /** Most steps — the period we call best. */
   peak: boolean;
@@ -180,6 +185,8 @@ interface Bucket {
   steps: number;
   sessions: number;
   spendKr: number;
+  calories: number;
+  proteinG: number;
   span: string | null;
 }
 
@@ -790,8 +797,27 @@ function makeBucket(
     steps: sumSteps(days),
     sessions,
     spendKr: spendKrIn(slice, start, end),
+    calories: days.reduce((sum, day) => sum + (day.calories ?? 0), 0),
+    proteinG: days.reduce((sum, day) => sum + (day.proteinG ?? 0), 0),
     span,
   };
+}
+
+export function withFoodMacros(
+  days: InsightDay[],
+  points: Array<{ date: string; calories: number | null; proteinG: number | null }>,
+): InsightDay[] {
+  if (points.length === 0) return days;
+  const byDate = new Map(points.map((point) => [point.date, point]));
+  return days.map((day) => {
+    const food = byDate.get(day.date);
+    if (!food || (food.calories == null && food.proteinG == null)) return day;
+    return {
+      ...day,
+      calories: food.calories ?? 0,
+      proteinG: food.proteinG ?? 0,
+    };
+  });
 }
 
 function weekBuckets(slice: InsightSlice): Bucket[] {
@@ -1141,6 +1167,25 @@ function buildStats(slice: InsightSlice, days: InsightDay[]): InsightStat[] {
       hint: "loggade dagar",
     });
   }
+  const foodDays = days.filter(
+    (day) => (day.calories ?? 0) > 0 || (day.proteinG ?? 0) > 0,
+  );
+  const calories = foodDays.reduce((sum, day) => sum + (day.calories ?? 0), 0);
+  const protein = foodDays.reduce((sum, day) => sum + (day.proteinG ?? 0), 0);
+  if (calories > 0) {
+    stats.push({
+      label: "Kalorier",
+      value: sv(calories),
+      hint: foodDays.length > 0 ? `snitt ${sv(calories / foodDays.length)}` : undefined,
+    });
+  }
+  if (protein > 0) {
+    stats.push({
+      label: "Protein",
+      value: `${sv(protein)} g`,
+      hint: foodDays.length > 0 ? `snitt ${sv(protein / foodDays.length)} g` : undefined,
+    });
+  }
   if (sessions.length > 0) {
     stats.push({
       label: "Träning",
@@ -1220,7 +1265,7 @@ function buildStats(slice: InsightSlice, days: InsightDay[]): InsightStat[] {
       hint: "loggad tid",
     });
   }
-  return stats.slice(0, 6);
+  return stats.slice(0, 8);
 }
 
 function fallbackLead(slice: InsightSlice, days: InsightDay[]): string | null {
@@ -1440,6 +1485,8 @@ function hasSignal(slice: InsightSlice, days: InsightDay[]): boolean {
         day.mood != null ||
         day.activityHours > 0 ||
         day.waterMl > 0 ||
+        (day.calories ?? 0) > 0 ||
+        (day.proteinG ?? 0) > 0 ||
         day.leaveKind != null,
     ) ||
     slice.sessions.length > 0 ||
@@ -1523,7 +1570,12 @@ export function buildPeriodInsights(slice: InsightSlice): PeriodInsightModel | n
 
   const trainPeaks = peakBy(buckets, (bucket) => bucket.sessions);
   const comparable = buckets.filter(
-    (bucket) => bucket.steps > 0 || bucket.sessions > 0 || bucket.spendKr > 0,
+    (bucket) =>
+      bucket.steps > 0 ||
+      bucket.sessions > 0 ||
+      bucket.spendKr > 0 ||
+      bucket.calories > 0 ||
+      bucket.proteinG > 0,
   );
   const rows =
     comparable.length >= 2
@@ -1537,6 +1589,10 @@ export function buildPeriodInsights(slice: InsightSlice): PeriodInsightModel | n
             steps: bucket.steps,
             sessions: bucket.sessions,
             spendLabel: bucket.spendKr > 0 ? formatKr(bucket.spendKr) : null,
+            foodLabel: foodMacroLabel(
+              bucket.calories > 0 ? bucket.calories : null,
+              bucket.proteinG > 0 ? bucket.proteinG : null,
+            ),
             detail: rowDetail(bucket, slice, bucketInProgress(bucket, slice)),
             peak: stepPeak,
             trainPeak,

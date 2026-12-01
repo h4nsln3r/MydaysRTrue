@@ -574,6 +574,7 @@ function SnackForm({ slot, date, initial, onCancel, onSaved }: SnackFormProps) {
         waterMl={waterMl}
         drinkNote={drinkNote}
         rating={rating}
+        description={description}
         calories={calories}
         protein={protein}
         disabled={pending}

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { JournalEntrySource } from "@/lib/journal";
+import { parseFoodMacros } from "@/lib/meal-log";
 import {
   saveJournalEntryEdit,
   saveJournalEntryOrder,
@@ -59,6 +60,9 @@ export async function updateJournalEntryAction(input: {
   body: string;
   localDate: string;
   source: JournalEntrySource;
+  /** Present for meals, snacks, fruit, and shakes. Empty clears the number. */
+  calories?: string;
+  protein?: string;
 }): Promise<ActionResult> {
   if (!input.id) return { ok: false, error: "Saknar id." };
   if (!ISO_DATE_RE.test(input.localDate)) {
@@ -75,6 +79,13 @@ export async function updateJournalEntryAction(input: {
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Inte inloggad." };
 
+  let macros: { calories: number | null; proteinG: number | null } | undefined;
+  if (input.calories !== undefined || input.protein !== undefined) {
+    const parsed = parseFoodMacros(input.calories ?? "", input.protein ?? "");
+    if (!parsed.ok) return { ok: false, error: parsed.error };
+    macros = { calories: parsed.calories, proteinG: parsed.proteinG };
+  }
+
   if (input.source === "manual") {
     const { error } = await supabase
       .from("journal_entries")
@@ -88,6 +99,7 @@ export async function updateJournalEntryAction(input: {
       input.localDate,
       input.id,
       body,
+      macros,
     );
     if (!result.ok) return result;
   }

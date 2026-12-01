@@ -135,8 +135,8 @@ export function WeekMealsBoard({ summary, savedRestaurants = [] }: Props) {
                       <span
                         className={styles.dayMacros}
                         title={
-                          nutrition.missing > 0
-                            ? `${nutrition.label}. Saknas på ${nutrition.missing} ${nutrition.missing === 1 ? "måltid" : "måltider"}.`
+                          nutrition.missingLabels.length > 0
+                            ? nutrition.missingLabels.join("\n")
                             : "Frukost, lunch, middag och mellanmål"
                         }
                       >

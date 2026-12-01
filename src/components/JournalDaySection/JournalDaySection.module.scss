@@ -417,6 +417,12 @@
     gap: $space-2;
 }
 
+.macroRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: $space-2;
+}
+
 .error {
     margin: 0;
     color: $color-danger;

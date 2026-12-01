@@ -23,6 +23,7 @@ import {
   type SnackSlot,
 } from "@/lib/habits";
 import { MealLogExtras } from "@/components/MealLogExtras/MealLogExtras";
+import { MissingFoodNote } from "@/components/MissingFoodNote/MissingFoodNote";
 import { MealForm } from "./MealForm";
 import {
   dayFoodTotals,
@@ -142,9 +143,11 @@ export function MealsCard({
             <span>{nutrition.label}</span>
             {nutrition.missing > 0 ? (
               <span className={styles.nutritionMissing}>
-                {" "}
-                · saknas på {nutrition.missing}{" "}
-                {nutrition.missing === 1 ? "måltid" : "måltider"}
+                {" · "}
+                <MissingFoodNote
+                  count={nutrition.missing}
+                  labels={nutrition.missingLabels}
+                />
               </span>
             ) : null}
           </p>

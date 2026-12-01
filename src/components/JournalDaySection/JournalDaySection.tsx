@@ -25,8 +25,10 @@ import {
 } from "@/app/(app)/journal-actions";
 import { Button } from "@/components/Button/Button";
 import { Card } from "@/components/Card/Card";
+import { Input } from "@/components/Input/Input";
 import { useSyncNavPending } from "@/components/NavProgress/NavProgress";
 import { formatTime } from "@/lib/date";
+import { foodMacroInput } from "@/lib/meal-log";
 import {
   JOURNAL_SOURCE_LABEL,
   buildJournalNarrative,
@@ -241,13 +243,17 @@ function JournalEntryRow({
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(entry.body);
+  const [calories, setCalories] = useState(foodMacroInput(entry.calories));
+  const [protein, setProtein] = useState(foodMacroInput(entry.proteinG));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rowPending, startTransition] = useTransition();
 
   useEffect(() => {
     setBody(entry.body);
-  }, [entry.body]);
+    setCalories(foodMacroInput(entry.calories));
+    setProtein(foodMacroInput(entry.proteinG));
+  }, [entry.body, entry.calories, entry.proteinG]);
 
   useSyncNavPending(rowPending, entry.body);
 
@@ -259,6 +265,7 @@ function JournalEntryRow({
         body,
         localDate: date,
         source: entry.source,
+        ...(entry.tracksMacros ? { calories, protein } : {}),
       });
       if (!res.ok) {
         setError(res.error ?? "Kunde inte spara.");
@@ -368,6 +375,36 @@ function JournalEntryRow({
               maxLength={2000}
               disabled={busy}
             />
+            {entry.tracksMacros ? (
+              <div className={styles.macroRow}>
+                <Input
+                  label="Kalorier"
+                  type="number"
+                  min={0}
+                  max={20000}
+                  step={1}
+                  inputMode="numeric"
+                  value={calories}
+                  onChange={(e) => setCalories(e.target.value)}
+                  placeholder="0"
+                  suffix="kcal"
+                  disabled={busy}
+                />
+                <Input
+                  label="Protein"
+                  type="number"
+                  min={0}
+                  max={1000}
+                  step={1}
+                  inputMode="numeric"
+                  value={protein}
+                  onChange={(e) => setProtein(e.target.value)}
+                  placeholder="0"
+                  suffix="g"
+                  disabled={busy}
+                />
+              </div>
+            ) : null}
             {error ? <p className={styles.error}>{error}</p> : null}
             <div className={styles.entryActions}>
               <Button
@@ -377,6 +414,8 @@ function JournalEntryRow({
                 onClick={() => {
                   setEditing(false);
                   setBody(entry.body);
+                  setCalories(foodMacroInput(entry.calories));
+                  setProtein(foodMacroInput(entry.proteinG));
                   setError(null);
                 }}
                 disabled={busy}

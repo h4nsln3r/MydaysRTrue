@@ -27,11 +27,12 @@ import {
 import type { BathingSessionForWeek } from "@/lib/bathing";
 import type { CardioSessionForWeek } from "@/lib/cardio";
 import { buildDayPlanItems, sortDayPlanItems, type DayPlanItem } from "@/lib/day-plan";
+import { MissingFoodNote } from "@/components/MissingFoodNote/MissingFoodNote";
 import { dayFoodTotals } from "@/lib/meal-log";
 import { isoWeekdayFromLocalISO } from "@/lib/date";
 import type { DailyHabit, DailySnacks, MealBoxStockItem, MealEntry, MealKey, MealPlan, MealRestaurant } from "@/lib/habits";
 import type { DailyActivityLog, DailyTrackerGoals } from "@/lib/habits.server";
-import type { IntakeEntry, IntakeKind } from "@/lib/intake";
+import { INTAKE_LABEL, type IntakeEntry, type IntakeKind } from "@/lib/intake";
 import type { GymSessionForWeek } from "@/lib/gym";
 import type { SportSessionForWeek } from "@/lib/sport";
 import type { MonthlyTaskForMonth, TaskCategory, Weekday, WeeklyTaskForWeek } from "@/lib/tasks";
@@ -409,7 +410,10 @@ export function DayActivitiesCard({
   }
 
   const showSaveSpinner = savingOrder || listBusy;
-  const nutrition = dayFoodTotals(meals, snacks, [intake.shake, intake.fruit]);
+  const nutrition = dayFoodTotals(meals, snacks, [
+    intake.shake ? { ...intake.shake, label: INTAKE_LABEL.shake } : null,
+    intake.fruit ? { ...intake.fruit, label: INTAKE_LABEL.fruit } : null,
+  ]);
 
   const showControls =
     addWeekday != null || showSaveSpinner || localItems.length > 0;
@@ -501,9 +505,11 @@ export function DayActivitiesCard({
           <span>{nutrition.label}</span>
           {nutrition.missing > 0 ? (
             <span className={styles.nutritionMissing}>
-              {" "}
-              · saknas på {nutrition.missing}{" "}
-              {nutrition.missing === 1 ? "måltid" : "måltider"}
+              {" · "}
+              <MissingFoodNote
+                count={nutrition.missing}
+                labels={nutrition.missingLabels}
+              />
             </span>
           ) : null}
         </p>

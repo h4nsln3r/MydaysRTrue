@@ -67,6 +67,10 @@ export interface JournalDisplayEntry {
   at: string;
   /** Manual note — can be deleted from the journal list. */
   editable: boolean;
+  /** Meal, snack, fruit, or shake — the edit form can change these numbers. */
+  tracksMacros?: boolean;
+  calories?: number | null;
+  proteinG?: number | null;
   /** Body was customized in the journal — use as-is in the narrative. */
   customBody?: boolean;
   workKind?: WorkKind | null;

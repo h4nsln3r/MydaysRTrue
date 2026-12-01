@@ -164,7 +164,7 @@ function formatMealsDayHover(
     mealsRollupLabel(mealDay),
     nutrition
       ? nutrition.missing > 0
-        ? `${nutrition.label} (saknas på ${nutrition.missing})`
+        ? `${nutrition.label} (saknas på ${nutrition.missingLabels.join(", ")})`
         : nutrition.label
       : null,
     ...MEAL_ORDER.map((key) =>

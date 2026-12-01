@@ -36,6 +36,8 @@
 }
 
 .nutritionLine {
+    position: relative;
+    z-index: 2;
     margin: 2px 0 0;
     font-family: $font-mono;
     font-size: 0.78rem;

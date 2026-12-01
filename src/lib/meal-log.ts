@@ -1,4 +1,11 @@
-import { MEAL_ORDER, SNACK_SLOTS, type MealKey, type SnackSlot } from "@/lib/habits";
+import {
+  MEAL_LABEL,
+  MEAL_ORDER,
+  SNACK_LABEL,
+  SNACK_SLOTS,
+  type MealKey,
+  type SnackSlot,
+} from "@/lib/habits";
 import { formatMl } from "@/lib/water";
 
 export const FOOD_RATING_MIN = 1;
@@ -125,43 +132,63 @@ export interface DayFoodTotals {
   proteinG: number | null;
   /** Logged meals and snacks where both fields were left empty. */
   missing: number;
+  /** Same rows as `missing`, named so a hover can say which ones. */
+  missingLabels: string[];
   label: string;
   compact: string;
+}
+
+type CountedFood = {
+  calories: number | null;
+  proteinG: number | null;
+  description?: string | null;
+  /** Row name when it is not a meal or snack, for example Shake. */
+  label?: string | null;
+};
+
+function missingFoodName(fallback: string, entry: CountedFood): string {
+  const note = entry.description?.trim() ?? "";
+  const short = note.length > 72 ? `${note.slice(0, 71)}…` : note;
+  return short ? `${fallback} · ${short}` : fallback;
 }
 
 /** Sum of whatever was filled in. Logged rows with neither number stay out of the total. */
 export function dayFoodTotals(
   meals:
-    | Partial<
-        Record<MealKey, { calories: number | null; proteinG: number | null } | null>
-      >
+    | Partial<Record<MealKey, CountedFood | null>>
     | null
     | undefined,
   snacks:
-    | Partial<
-        Record<SnackSlot, { calories: number | null; proteinG: number | null } | null>
-      >
+    | Partial<Record<SnackSlot, CountedFood | null>>
     | null
     | undefined,
-  extras?: Array<{ calories: number | null; proteinG: number | null } | null> | null,
+  extras?: Array<CountedFood | null> | null,
 ): DayFoodTotals | null {
-  const entries = [
-    ...MEAL_ORDER.map((key) => meals?.[key] ?? null),
-    ...SNACK_SLOTS.map((slot) => snacks?.[slot] ?? null),
-    ...(extras ?? []),
-  ].filter(
-    (entry): entry is { calories: number | null; proteinG: number | null } =>
-      entry != null,
-  );
+  const rows: Array<{ entry: CountedFood | null; name: string }> = [
+    ...MEAL_ORDER.map((key) => ({
+      entry: meals?.[key] ?? null,
+      name: MEAL_LABEL[key],
+    })),
+    ...SNACK_SLOTS.map((slot) => ({
+      entry: snacks?.[slot] ?? null,
+      name: SNACK_LABEL[slot],
+    })),
+    ...(extras ?? []).map((entry) => ({
+      entry,
+      name: entry?.label?.trim() || "Övrigt",
+    })),
+  ];
 
   let calories = 0;
   let protein = 0;
   let hasCalories = false;
   let hasProtein = false;
-  let missing = 0;
-  for (const entry of entries) {
+  const missingLabels: string[] = [];
+  for (const row of rows) {
+    const entry = row.entry;
+    if (entry == null) continue;
     if (entry.calories == null && entry.proteinG == null) {
-      missing += 1;
+      missingLabels.push(missingFoodName(row.name, entry));
       continue;
     }
     if (entry.calories != null) {
@@ -181,7 +208,8 @@ export function dayFoodTotals(
   return {
     calories: calorieValue,
     proteinG: proteinValue,
-    missing,
+    missing: missingLabels.length,
+    missingLabels,
     label,
     compact: foodMacroLabel(calorieValue, proteinValue, "compact") ?? label,
   };

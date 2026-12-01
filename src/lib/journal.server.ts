@@ -158,6 +158,9 @@ function buildTrackerEntries(trackers: JournalDailyTrackers): JournalDisplayEntr
         .join(" · "),
       at: meal.loggedAt,
       editable: false,
+      tracksMacros: true,
+      calories: meal.calories,
+      proteinG: meal.proteinG,
     });
   }
 
@@ -177,6 +180,9 @@ function buildTrackerEntries(trackers: JournalDailyTrackers): JournalDisplayEntr
         .join(" · "),
       at: snack.loggedAt,
       editable: false,
+      tracksMacros: true,
+      calories: snack.calories,
+      proteinG: snack.proteinG,
     });
   }
 
@@ -202,6 +208,9 @@ function buildTrackerEntries(trackers: JournalDailyTrackers): JournalDisplayEntr
       body,
       at: item.loggedAt,
       editable: false,
+      tracksMacros: item.kind === "fruit" || item.kind === "shake",
+      calories: item.calories,
+      proteinG: item.proteinG,
     });
   }
 
@@ -709,6 +718,7 @@ async function saveMealJournalEdit(
   localDate: string,
   entryId: string,
   body: string,
+  macros?: { calories: number | null; proteinG: number | null },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const mealId = mealIdFromJournalEntryId(entryId);
   if (!mealId) return { ok: false, error: "Ogiltig måltid." };
@@ -729,7 +739,12 @@ async function saveMealJournalEdit(
 
   const { error } = await supabase
     .from("meal_entries")
-    .update({ description: parsed.description })
+    .update({
+      description: parsed.description,
+      ...(macros
+        ? { calories: macros.calories, protein_g: macros.proteinG }
+        : {}),
+    })
     .eq("id", existing.id)
     .eq("user_id", userId);
   if (error) return { ok: false, error: error.message };
@@ -743,6 +758,7 @@ async function saveSnackJournalEdit(
   localDate: string,
   entryId: string,
   body: string,
+  macros?: { calories: number | null; proteinG: number | null },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const slot = snackSlotFromJournalEntryId(entryId);
   if (!slot) return { ok: false, error: "Ogiltigt mellanmål." };
@@ -766,7 +782,12 @@ async function saveSnackJournalEdit(
 
   const { error } = await supabase
     .from("snack_checks")
-    .update({ description: parsed.description })
+    .update({
+      description: parsed.description,
+      ...(macros
+        ? { calories: macros.calories, protein_g: macros.proteinG }
+        : {}),
+    })
     .eq("user_id", userId)
     .eq("local_date", localDate)
     .eq("slot", slot);
@@ -781,6 +802,7 @@ async function saveIntakeJournalEdit(
   localDate: string,
   entryId: string,
   body: string,
+  macros?: { calories: number | null; proteinG: number | null },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const intakeId = intakeIdFromJournalEntryId(entryId);
   if (!intakeId) return { ok: false, error: "Ogiltig intake." };
@@ -804,9 +826,15 @@ async function saveIntakeJournalEdit(
     return { ok: false, error: "Håll det under 280 tecken." };
   }
 
+  const tracksMacros = existing.kind === "fruit" || existing.kind === "shake";
   const { error } = await supabase
     .from("intake_entries")
-    .update({ description })
+    .update({
+      description,
+      ...(tracksMacros && macros
+        ? { calories: macros.calories, protein_g: macros.proteinG }
+        : {}),
+    })
     .eq("id", existing.id)
     .eq("user_id", userId);
   if (error) return { ok: false, error: error.message };
@@ -903,15 +931,16 @@ export async function saveJournalEntryEdit(
   localDate: string,
   entryId: string,
   body: string,
+  macros?: { calories: number | null; proteinG: number | null },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (mealIdFromJournalEntryId(entryId)) {
-    return saveMealJournalEdit(userId, localDate, entryId, body);
+    return saveMealJournalEdit(userId, localDate, entryId, body, macros);
   }
   if (snackSlotFromJournalEntryId(entryId)) {
-    return saveSnackJournalEdit(userId, localDate, entryId, body);
+    return saveSnackJournalEdit(userId, localDate, entryId, body, macros);
   }
   if (intakeIdFromJournalEntryId(entryId)) {
-    return saveIntakeJournalEdit(userId, localDate, entryId, body);
+    return saveIntakeJournalEdit(userId, localDate, entryId, body, macros);
   }
   if (entryId.startsWith("bathing-")) {
     return saveBathingJournalEdit(userId, localDate, entryId, body);

@@ -101,3 +101,85 @@
         cursor: wait;
     }
 }
+
+.extras {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+}
+
+.extraList {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.extraItem {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: $space-3;
+    color: $color-cream;
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.remove {
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: $color-fog;
+    font-size: 0.75rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        color: $color-cream;
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+}
+
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+}
+
+.fieldLabel,
+.hint {
+    margin: 0;
+    color: $color-fog;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+}
+
+.formRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-2;
+}
+
+.input {
+    flex: 1 1 12rem;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid $color-line;
+    border-radius: $radius-pill;
+    background: $color-ink;
+    color: $color-cream;
+    font: inherit;
+    font-size: 0.9rem;
+
+    &::placeholder {
+        color: $color-fog;
+    }
+}

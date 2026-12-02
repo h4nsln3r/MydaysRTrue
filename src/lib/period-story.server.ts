@@ -96,6 +96,70 @@ export async function writePeriodStory(
   };
 }
 
+const ADDITION_MAX = 30;
+
+export async function addPeriodStoryAddition(
+  userId: string,
+  scope: PeriodStoryScope,
+  periodStart: string,
+  today: string,
+  rawBody: string,
+): Promise<{ ok: true; id: string; body: string } | { ok: false; error: string }> {
+  const bounds = periodStoryBounds(scope, periodStart);
+  if (!bounds) return { ok: false, error: "Ogiltig period." };
+  if (bounds.start > today) {
+    return { ok: false, error: "Den här perioden har inte börjat än." };
+  }
+  const body = rawBody.replace(/\s+/g, " ").trim();
+  if (body.length < 1 || body.length > 200) {
+    return { ok: false, error: "Skriv mellan 1 och 200 tecken." };
+  }
+
+  const supabase = await createClient();
+  const { count, error: countError } = await supabase
+    .from("period_story_additions")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("scope", scope)
+    .eq("period_start", periodStart);
+  if (countError) {
+    return {
+      ok: false,
+      error: missingAdditionsTable(countError.message)
+        ? "Tilläggen är inte kopplade till databasen än."
+        : countError.message,
+    };
+  }
+  if ((count ?? 0) >= ADDITION_MAX) {
+    return { ok: false, error: "Det får plats 30 tillägg. Ta bort ett om du vill lägga till ett nytt." };
+  }
+
+  const { data, error } = await supabase
+    .from("period_story_additions")
+    .insert({ user_id: userId, scope, period_start: periodStart, body })
+    .select("id, body")
+    .single();
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? "Kunde inte spara tillägget." };
+  }
+  return { ok: true, id: data.id, body: data.body };
+}
+
+export async function deletePeriodStoryAddition(
+  userId: string,
+  id: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, error: "Ogiltigt tillägg." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("period_story_additions")
+    .delete()
+    .eq("user_id", userId)
+    .eq("id", id);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
 interface LoadedStory {
   ok: true;
   scope: PeriodStoryScope;
@@ -107,6 +171,8 @@ interface LoadedStory {
   savedBody: string | null;
   savedHash: string | null;
   savedAt: string | null;
+  additions: { id: string; body: string }[];
+  additionsTableMissing: boolean;
 }
 
 async function loadPeriodStory(
@@ -134,6 +200,7 @@ async function loadPeriodStory(
     live,
     gigsRes,
     savedRes,
+    additionsRes,
     gymRes,
     gymTemplatesRes,
     cardioRes,
@@ -170,6 +237,13 @@ async function loadPeriodStory(
       .eq("scope", scope)
       .eq("period_start", periodStart)
       .maybeSingle(),
+    supabase
+      .from("period_story_additions")
+      .select("id, body")
+      .eq("user_id", userId)
+      .eq("scope", scope)
+      .eq("period_start", periodStart)
+      .order("created_at", { ascending: true }),
     supabase
       .from("gym_week_placements")
       .select("week_start, weekday, note, template_id")
@@ -209,6 +283,14 @@ async function loadPeriodStory(
   if (savedRes.error && !missingTable(savedRes.error.message)) {
     return { ok: false, error: savedRes.error.message };
   }
+  if (additionsRes.error && !missingAdditionsTable(additionsRes.error.message)) {
+    return { ok: false, error: additionsRes.error.message };
+  }
+
+  const additions = (additionsRes.data ?? []).map((row) => ({
+    id: row.id,
+    body: row.body.trim(),
+  }));
 
   const gymLabels = new Map(
     (gymTemplatesRes.data ?? []).map((row) => [row.id, row.label.trim() || "gym"]),
@@ -283,6 +365,7 @@ async function loadPeriodStory(
     training,
     moments,
     leave,
+    additions: additions.map((item) => item.body),
   });
 
   const tableMissing = Boolean(savedRes.error && missingTable(savedRes.error.message));
@@ -297,6 +380,10 @@ async function loadPeriodStory(
     savedBody: savedRes.data?.body ?? null,
     savedHash: savedRes.data?.source_hash ?? null,
     savedAt: savedRes.data?.updated_at ?? null,
+    additions,
+    additionsTableMissing: Boolean(
+      additionsRes.error && missingAdditionsTable(additionsRes.error.message),
+    ),
   };
 }
 
@@ -314,6 +401,8 @@ function viewFromLoaded(loaded: LoadedStory, today: string): PeriodStoryView {
     writtenLabel: loaded.savedAt ? writtenOn(loaded.savedAt, today) : null,
     stale,
     canWrite: loaded.hasMaterial && !loaded.tableMissing,
+    canAdd: !loaded.additionsTableMissing,
+    additions: loaded.additions,
     note: blocked,
   });
 }
@@ -321,7 +410,12 @@ function viewFromLoaded(loaded: LoadedStory, today: string): PeriodStoryView {
 function baseView(
   scope: PeriodStoryScope,
   periodStart: string,
-  patch: Partial<Pick<PeriodStoryView, "body" | "writtenLabel" | "stale" | "canWrite" | "note">>,
+  patch: Partial<
+    Pick<
+      PeriodStoryView,
+      "body" | "writtenLabel" | "stale" | "canWrite" | "canAdd" | "additions" | "note"
+    >
+  >,
 ): PeriodStoryView {
   return {
     scope,
@@ -332,6 +426,8 @@ function baseView(
     writtenLabel: patch.writtenLabel ?? null,
     stale: patch.stale ?? false,
     canWrite: patch.canWrite ?? false,
+    canAdd: patch.canAdd ?? false,
+    additions: patch.additions ?? [],
     note: patch.note ?? null,
   };
 }
@@ -349,6 +445,10 @@ function hashSource(source: string): string {
 
 function missingTable(message: string): boolean {
   return /period_stories|schema cache/i.test(message);
+}
+
+function missingAdditionsTable(message: string): boolean {
+  return /period_story_additions/i.test(message);
 }
 
 function withNote(label: string, note: string | null): string {
@@ -393,10 +493,10 @@ const STORY_SCHEMA = {
 function promptFor(scope: PeriodStoryScope, source: string): string {
   const length =
     scope === "week"
-      ? "Skriv två eller tre korta stycken."
+      ? "Håll texten kort. Två korta stycken, ungefär 100 ord. Nämn bara det som präglade veckan, inte varje pass, måltid eller vardagsrutin."
       : scope === "month"
-        ? "Skriv tre eller fyra korta stycken."
-        : "Skriv fyra eller fem korta stycken. Följ året i stora drag, inte varje vecka.";
+        ? "Skriv tydligt längre än en veckosammanställning. Fyra stycken, ungefär 300 ord. Nämn de veckor och händelser som betydde något, med namn och detaljer som står i underlaget."
+        : "Det här ska vara den längsta texten, längre än månaden. Sex eller sju stycken, ungefär 600 ord. Följ året i ordning och behåll viktiga detaljer: resor, spelningar, människor, ledighet och tydliga skiften i humör eller ork. Hoppa över sådant som bara upprepades.";
 
   return `Du skriver en personlig sammanställning av en period i en dagbok.
 Skriv på svenska och tilltala läsaren med du.
@@ -412,7 +512,8 @@ Ta med, utan rubriker:
 
 Regler:
 - Hitta inte på händelser, känslor, orsaker eller råd som inte står i underlaget.
-- Om underlaget är tunt, säg det kort och håll texten kort.
+- Det som står under "Tillagt av dig" ska vävas in i texten. Det är saker personen själv vill ha med.
+- Om underlaget är tunt, säg det kort och håll texten kortare än längden ovan.
 - Nämn tunga känslor varsamt, utan att förklara varför om det inte står.
 - Inga punktlistor, inga rubriker, inga emojis.
 - Svara bara med JSON: {"paragraphs":["stycke"]}
@@ -432,7 +533,7 @@ async function askGemini(
     contents: [{ role: "user", parts: [{ text: promptFor(scope, source) }] }],
     generationConfig: {
       temperature: 0.7,
-      maxOutputTokens: scope === "year" ? 1200 : 700,
+      maxOutputTokens: storyLimits(scope).tokens,
       responseMimeType: "application/json",
       responseSchema: STORY_SCHEMA,
     },
@@ -461,7 +562,8 @@ async function askGemini(
       };
     }
 
-    const paragraphs = paragraphsFrom(geminiAnswerText(payload));
+    const limits = storyLimits(scope);
+    const paragraphs = paragraphsFrom(geminiAnswerText(payload), limits);
     if (!paragraphs) {
       lastError = "Gemini svarade i ett format jag inte kunde läsa.";
       continue;
@@ -477,7 +579,20 @@ async function askGemini(
   return { ok: false, error: lastError };
 }
 
-function paragraphsFrom(raw: string): string[] | null {
+function storyLimits(scope: PeriodStoryScope): {
+  tokens: number;
+  maxParagraphs: number;
+  maxChars: number;
+} {
+  if (scope === "week") return { tokens: 500, maxParagraphs: 3, maxChars: 500 };
+  if (scope === "month") return { tokens: 1200, maxParagraphs: 5, maxChars: 800 };
+  return { tokens: 2200, maxParagraphs: 8, maxChars: 1000 };
+}
+
+function paragraphsFrom(
+  raw: string,
+  limits: { maxParagraphs: number; maxChars: number },
+): string[] | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw.replace(/^```json\s*|\s*```$/g, ""));
@@ -491,8 +606,12 @@ function paragraphsFrom(raw: string): string[] | null {
     .filter((item): item is string => typeof item === "string")
     .map((item) => item.replace(/\s+/g, " ").trim())
     .filter((item) => item.length > 0)
-    .slice(0, 6)
-    .map((item) => (item.length > 700 ? `${item.slice(0, 699).trimEnd()}…` : item));
+    .slice(0, limits.maxParagraphs)
+    .map((item) =>
+      item.length > limits.maxChars
+        ? `${item.slice(0, limits.maxChars - 1).trimEnd()}…`
+        : item,
+    );
   if (paragraphs.length === 0) return null;
   if (paragraphs.join(" ").length < 40) return null;
   return paragraphs;
@@ -500,6 +619,6 @@ function paragraphsFrom(raw: string): string[] | null {
 
 function fitBody(body: string): string {
   const clean = body.trim();
-  if (clean.length <= 4000) return clean;
-  return `${clean.slice(0, 3990).trimEnd()}…`;
+  if (clean.length <= 8000) return clean;
+  return `${clean.slice(0, 7990).trimEnd()}…`;
 }

@@ -18,6 +18,11 @@ export type PeriodStoryScope = "week" | "month" | "year";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+export interface PeriodStoryAddition {
+  id: string;
+  body: string;
+}
+
 export interface PeriodStoryView {
   scope: PeriodStoryScope;
   periodStart: string;
@@ -27,6 +32,9 @@ export interface PeriodStoryView {
   writtenLabel: string | null;
   stale: boolean;
   canWrite: boolean;
+  /** The period has started, so the user can add something that should be included. */
+  canAdd: boolean;
+  additions: PeriodStoryAddition[];
   /** Shown when there is nothing to write, or the period has not started. */
   note: string | null;
 }
@@ -65,6 +73,8 @@ export interface PeriodStoryInput {
   training: PeriodStoryMoment[];
   moments: PeriodStoryMoment[];
   leave: LeavePeriod[];
+  /** Lines the user added because the diary missed them. */
+  additions: string[];
 }
 
 export function isPeriodStoryScope(value: string): value is PeriodStoryScope {
@@ -190,7 +200,11 @@ export function buildPeriodStorySource(input: PeriodStoryInput): {
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
 
   const ordered = [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
-  const hasMaterial = ordered.length > 0 || leave.length > 0;
+  const additions = input.additions
+    .map((line) => clip(line, 200))
+    .filter(Boolean)
+    .slice(0, 30);
+  const hasMaterial = ordered.length > 0 || leave.length > 0 || additions.length > 0;
 
   const facts: string[] = [];
   if (moodCounts.size > 0) {
@@ -222,6 +236,14 @@ export function buildPeriodStorySource(input: PeriodStoryInput): {
 
   if (leave.length > 0) {
     lines.push("", "Ledighet och resor:", ...leave.map((period) => `- ${leaveLine(period)}`));
+  }
+
+  if (additions.length > 0) {
+    lines.push(
+      "",
+      "Tillagt av dig (ska med i texten):",
+      ...additions.map((line) => `- ${line}`),
+    );
   }
 
   return { source: lines.join("\n"), hasMaterial };
@@ -296,12 +318,12 @@ function yearWeekLine(
   }
 
   const picked = fragments
-    .map((fragment) => clip(fragment, 110))
+    .map((fragment) => clip(fragment, 160))
     .filter(Boolean)
-    .slice(0, 4);
+    .slice(0, 6);
   const head = `${formatWeekLabel(weekStart)} — ${bits.join(". ") || "få loggar"}`;
   const detail = picked.length > 0 ? `. ${picked.join(" · ")}` : "";
-  return clip(`${head}${detail}`, 520);
+  return clip(`${head}${detail}`, 720);
 }
 
 function leaveLine(period: LeavePeriod): string {

@@ -33,11 +33,13 @@ import { getFoodMacrosInRange } from "@/lib/food-macros.server";
 import { getWorkLogsInRange } from "@/lib/work.server";
 import { getLatestWeightLogBefore, getWeightLogsInRange } from "@/lib/weight.server";
 import { getLeavePeriodsInRange } from "@/lib/leave.server";
+import { getPeriodStoryView } from "@/lib/period-story.server";
 import { getCompletionsInRange } from "@/lib/completions.server";
 import { isGigPlayed } from "@/lib/gigs";
 import { isLiveEventAttended } from "@/lib/live-events";
 import { FoodMacroOverview } from "@/components/FoodMacroOverview/FoodMacroOverview";
 import { PeriodInsights } from "@/components/PeriodInsights/PeriodInsights";
+import { PeriodStory } from "@/components/PeriodStory/PeriodStory";
 import { WeightTrendChart } from "@/components/WeightTrendChart/WeightTrendChart";
 import {
   buildPeriodInsights,
@@ -93,7 +95,7 @@ export default async function MonthPage({ searchParams }: MonthPageProps) {
   const monthEnd = `${year}-${String(month).padStart(2, "0")}-${String(new Date(year, month, 0).getDate()).padStart(2, "0")}`;
   const prev = shiftMonth(year, month, -1);
   const prevMonthStart = `${prev.year}-${String(prev.month).padStart(2, "0")}-01`;
-  const [summary, monthlyTasks, allCategories, monthMedia, monthLive, monthGigs, activity, workByDate, mealsRange, mediaContexts, savedRestaurants, leavePeriods, monthCompletions, previousFinance, weightLogs, priorWeightLog, foodMacros] =
+  const [summary, monthlyTasks, allCategories, monthMedia, monthLive, monthGigs, activity, workByDate, mealsRange, mediaContexts, savedRestaurants, leavePeriods, monthCompletions, previousFinance, weightLogs, priorWeightLog, foodMacros, periodStory] =
     await Promise.all([
     getMonthSummary(user.id, year, month),
     getMonthTaskSummary(user.id, monthStart),
@@ -112,6 +114,9 @@ export default async function MonthPage({ searchParams }: MonthPageProps) {
     getWeightLogsInRange(user.id, monthStart, monthEnd),
     getLatestWeightLogBefore(user.id, monthStart),
     getFoodMacrosInRange(user.id, monthStart, monthEnd),
+    view === "progress"
+      ? getPeriodStoryView(user.id, "month", monthStart, today)
+      : Promise.resolve(null),
   ]);
   const weeklyTasks = activity.weeks.flatMap((w) => w.tasks);
   const spendCategories =
@@ -283,6 +288,7 @@ export default async function MonthPage({ searchParams }: MonthPageProps) {
             weightLogs={weightLogs}
             priorWeightLog={priorWeightLog}
         />
+        {periodStory ? <PeriodStory view={periodStory} /> : null}
         <PeriodInsights model={monthInsights} />
         <section className={styles.section}>
           <MealMonthSummary

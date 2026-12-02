@@ -1732,6 +1732,36 @@ export interface Database {
         };
         Relationships: [];
       };
+      period_stories: {
+        Row: {
+          user_id: string;
+          scope: "week" | "month" | "year";
+          period_start: string;
+          body: string;
+          source_hash: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          scope: "week" | "month" | "year";
+          period_start: string;
+          body: string;
+          source_hash: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          scope?: "week" | "month" | "year";
+          period_start?: string;
+          body?: string;
+          source_hash?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       habit_checks: {
         Row: {
           id: string;

@@ -11,6 +11,7 @@ import { getCodingProjects } from "@/lib/coding.server";
 import { getYearLiveEvents } from "@/lib/live-events.server";
 import { getYearGigs } from "@/lib/gigs.server";
 import { getYearLeave } from "@/lib/leave.server";
+import { getPeriodStoryView } from "@/lib/period-story.server";
 import { LiveEventsYearBoard } from "@/components/LiveEventsYearBoard/LiveEventsYearBoard";
 import { LiveEventsYearProgress } from "@/components/LiveEventsYearProgress/LiveEventsYearProgress";
 import { GigsYearBoard } from "@/components/GigsYearBoard/GigsYearBoard";
@@ -27,6 +28,7 @@ import { isGigPlayed } from "@/lib/gigs";
 import { isLiveEventAttended } from "@/lib/live-events";
 import { FoodMacroOverview } from "@/components/FoodMacroOverview/FoodMacroOverview";
 import { PeriodInsights } from "@/components/PeriodInsights/PeriodInsights";
+import { PeriodStory } from "@/components/PeriodStory/PeriodStory";
 import { WeightTrendChart } from "@/components/WeightTrendChart/WeightTrendChart";
 import { FinanceYearChart } from "@/components/FinanceYearChart/FinanceYearChart";
 import { SavingsYearChart } from "@/components/SavingsYearChart/SavingsYearChart";
@@ -69,7 +71,7 @@ export default async function YearPage({ searchParams }: YearPageProps) {
   }
   if (year > currentYear) year = currentYear;
 
-  const [yearMedia, yearLive, yearGigs, yearRestaurants, yearLeave, codingProjects, yearMovement, yearExtras, weightLogs, financeSnapshots, savingsTransfers, foodMacros] =
+  const [yearMedia, yearLive, yearGigs, yearRestaurants, yearLeave, codingProjects, yearMovement, yearExtras, weightLogs, financeSnapshots, savingsTransfers, foodMacros, periodStory] =
     await Promise.all([
       getYearMedia(user.id, year),
       getYearLiveEvents(user.id, year),
@@ -83,6 +85,9 @@ export default async function YearPage({ searchParams }: YearPageProps) {
       getYearFinanceSnapshots(user.id, year),
       getYearSavingsTransfers(user.id, year),
       getFoodMacrosInRange(user.id, `${year}-01-01`, `${year}-12-31`),
+      view === "progress"
+        ? getPeriodStoryView(user.id, "year", `${year}-01-01`, today)
+        : Promise.resolve(null),
     ]);
   const canGoForward = year < currentYear;
   const yearCompletions = filterCompletionsForYear(
@@ -200,6 +205,7 @@ export default async function YearPage({ searchParams }: YearPageProps) {
             points={foodMacros}
             grain="month"
           />
+          {periodStory ? <PeriodStory view={periodStory} /> : null}
           <PeriodInsights model={yearInsights} />
         </>
       ) : null}

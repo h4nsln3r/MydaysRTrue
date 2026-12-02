@@ -55,6 +55,7 @@ import { WeekNav } from "@/components/WeekNav/WeekNav";
 import { getFoodMacrosInRange } from "@/lib/food-macros.server";
 import { FoodMacroOverview } from "@/components/FoodMacroOverview/FoodMacroOverview";
 import { PeriodInsights } from "@/components/PeriodInsights/PeriodInsights";
+import { PeriodStory } from "@/components/PeriodStory/PeriodStory";
 import { WeekReview } from "@/components/WeekReview/WeekReview";
 import {
   buildPeriodInsights,
@@ -66,6 +67,7 @@ import {
   withFoodMacros,
 } from "@/lib/insights";
 import { getAttendedLiveMoments } from "@/lib/insights.server";
+import { getPeriodStoryView } from "@/lib/period-story.server";
 import { buildWeekReview } from "@/lib/week-review";
 
 import styles from "./week.module.scss";
@@ -122,6 +124,7 @@ export default async function WeekPage({ searchParams }: WeekPageProps) {
     leavePeriods,
     liveMoments,
     foodMacros,
+    periodStory,
   ] = await Promise.all([
     getWeeklySummary(user.id, start),
     getWeekHabitSummary(user.id, start),
@@ -146,6 +149,9 @@ export default async function WeekPage({ searchParams }: WeekPageProps) {
     getLeavePeriodsInRange(user.id, start, addDaysISO(start, 6)),
     getAttendedLiveMoments(user.id, start, addDaysISO(start, 6)),
     getFoodMacrosInRange(user.id, start, addDaysISO(start, 6)),
+    view === "progress"
+      ? getPeriodStoryView(user.id, "week", start, today)
+      : Promise.resolve(null),
   ]);
 
   const journalWeek = await getWeekJournalSummary(user.id, {
@@ -248,6 +254,7 @@ export default async function WeekPage({ searchParams }: WeekPageProps) {
             points={foodMacros}
             grain="day"
           />
+          {periodStory ? <PeriodStory view={periodStory} /> : null}
           <PeriodInsights model={weekInsights} />
           <WeekReview model={weekReview} today={today} />
           <WeekCompletionsList weekStart={start} completions={weekCompletions} />

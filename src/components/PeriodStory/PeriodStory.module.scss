@@ -1,0 +1,103 @@
+@use "abstracts" as *;
+
+.wrap {
+    display: flex;
+    flex-direction: column;
+    gap: $space-3;
+    padding: $space-4;
+    background: $color-ink-soft;
+    border: 1px solid $color-line;
+    border-radius: $radius-md;
+}
+
+.header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: $space-2;
+}
+
+.title {
+    margin: 0;
+    font-family: $font-display;
+    font-size: 1rem;
+    color: $color-cream;
+}
+
+.kicker {
+    color: $color-fog;
+    font-family: $font-mono;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: $space-3;
+}
+
+.body p,
+.lead,
+.note,
+.stale,
+.error,
+.meta {
+    margin: 0;
+}
+
+.body p {
+    color: $color-cream;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.lead,
+.note {
+    color: $color-cream-dim;
+    font-size: 0.95rem;
+    line-height: 1.45;
+}
+
+.meta {
+    color: $color-fog;
+    font-family: $font-mono;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.stale {
+    color: $color-warning;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.error {
+    color: $color-danger;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.action {
+    align-self: flex-start;
+    margin: 0;
+    padding: 8px 14px;
+    border: 1px solid $color-line;
+    border-radius: $radius-pill;
+    background: $color-ink;
+    color: $color-cream;
+    font-size: 0.85rem;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        border-color: $color-cream-dim;
+    }
+
+    &:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+}

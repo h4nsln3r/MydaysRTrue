@@ -7,6 +7,55 @@
     gap: 8px;
 }
 
+.libraryLink {
+    color: $color-orange-bright;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-decoration: none;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.picker {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+}
+
+.pick,
+.pickOn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    width: 100%;
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: $radius-md;
+    border: 1px solid $color-line;
+    background: $color-ink;
+    color: $color-cream;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+}
+
+.pickOn {
+    border-color: $color-orange;
+}
+
+.pickMeta {
+    color: $color-fog;
+    font-family: $font-mono;
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
 .chips {
     display: flex;
     flex-wrap: wrap;

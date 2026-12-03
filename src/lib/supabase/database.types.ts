@@ -1789,6 +1789,45 @@ export interface Database {
         };
         Relationships: [];
       };
+      saved_food_ingredients: {
+        Row: {
+          id: string;
+          user_id: string;
+          saved_food_id: string;
+          name: string;
+          amount: number | null;
+          unit: string | null;
+          calories: number | null;
+          protein_g: number | null;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          saved_food_id: string;
+          name: string;
+          amount?: number | null;
+          unit?: string | null;
+          calories?: number | null;
+          protein_g?: number | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          saved_food_id?: string;
+          name?: string;
+          amount?: number | null;
+          unit?: string | null;
+          calories?: number | null;
+          protein_g?: number | null;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       habit_checks: {
         Row: {
           id: string;

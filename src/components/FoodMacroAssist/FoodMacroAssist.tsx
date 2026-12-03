@@ -1,14 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
-  deleteSavedFoodAction,
+  latestShakeServingAction,
   listSavedFoodsAction,
   saveSavedFoodAction,
   suggestFoodMacrosAction,
 } from "@/app/(app)/food-actions";
 import {
   matchSavedFoods,
+  shareOfBatch,
   type FoodEstimate,
   type FoodEstimateItem,
   type SavedFood,
@@ -179,18 +181,6 @@ export function FoodMacroAssist({
     applyFood(res.food);
   };
 
-  const removeFood = async (id: string) => {
-    setBusy("save");
-    setError(null);
-    const res = await deleteSavedFoodAction({ id });
-    setBusy(null);
-    if (!res.ok) {
-      setError(res.error);
-      return;
-    }
-    setFoods((current) => current.filter((food) => food.id !== id));
-  };
-
   const shakes = foods.filter((food) => food.kind === "shake");
   const single = estimate?.items.length === 1 ? estimate.items[0] : null;
   const canSaveShake =
@@ -205,45 +195,13 @@ export function FoodMacroAssist({
     error != null ||
     estimate != null ||
     canSaveShake;
-  if (!visible) return null;
-
   return (
     <div className={styles.assist}>
-      {kind === "shake" && shakes.length > 0 ? (
-        <div className={styles.chips}>
-          {shakes.map((food) => (
-            <span key={food.id} className={styles.chip}>
-              <button
-                type="button"
-                className={styles.chipMain}
-                disabled={disabled || busy != null}
-                onClick={() => {
-                  onDescription?.(food.name);
-                  onCalories(asField(food.calories));
-                  onProtein(asField(food.proteinG));
-                  setEstimate(null);
-                  setError(null);
-                }}
-              >
-                {food.name}
-                <span className={styles.chipMeta}>
-                  {eachLabel(food.calories, food.proteinG)}
-                </span>
-              </button>
-              <button
-                type="button"
-                className={styles.chipRemove}
-                disabled={disabled || busy != null}
-                aria-label={`Ta bort ${food.name}`}
-                onClick={() => removeFood(food.id)}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-        </div>
-      ) : null}
-
+      <Link href="/profile/foods" className={styles.libraryLink}>
+        {kind === "shake" ? "Redigera vad som är i shaken" : "Sparad mat"}
+      </Link>
+      {!visible ? null : (
+      <>
       {busy === "suggest" ? <p className={styles.hint}>Räknar…</p> : null}
       {estimate && busy !== "suggest" ? (
         <p className={styles.hint}>{estimate.note}</p>
@@ -299,6 +257,84 @@ export function FoodMacroAssist({
           Spara den här shaken
         </button>
       ) : null}
+      </>
+      )}
+    </div>
+  );
+}
+
+export function SavedShakePicker({
+  localDate,
+  disabled = false,
+  selectedName = "",
+  onPick,
+}: {
+  localDate: string;
+  disabled?: boolean;
+  selectedName?: string;
+  onPick: (picked: { name: string; calories: string; protein: string }) => void;
+}) {
+  const [shakes, setShakes] = useState<SavedFood[]>([]);
+  const [servings, setServings] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listSavedFoodsAction().then((res) => {
+      if (cancelled || !res.ok) return;
+      setShakes(res.foods.filter((food) => food.kind === "shake"));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    latestShakeServingAction({ localDate }).then((res) => {
+      if (cancelled || !res.ok) return;
+      setServings(res.servings);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [localDate]);
+
+  if (shakes.length === 0) return null;
+
+  return (
+    <div className={styles.picker}>
+      <p className={styles.hint}>
+        {servings
+          ? `Välj shaken. En av ${servings} fylls i.`
+          : "Välj shaken du lagt in."}
+      </p>
+      {shakes.map((food) => {
+        const calories = servings ? shareOfBatch(food.calories, servings) : food.calories;
+        const protein = servings ? shareOfBatch(food.proteinG, servings) : food.proteinG;
+        const selected = selectedName.trim().toLowerCase() === food.name.trim().toLowerCase();
+        return (
+          <button
+            key={food.id}
+            type="button"
+            className={selected ? styles.pickOn : styles.pick}
+            disabled={disabled}
+            aria-pressed={selected}
+            onClick={() =>
+              onPick({
+                name: food.name,
+                calories: asField(calories),
+                protein: asField(protein),
+              })
+            }
+          >
+            <span>{food.name}</span>
+            <span className={styles.pickMeta}>
+              {eachLabel(calories, protein)}
+              {servings ? " per shake" : ""}
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 }

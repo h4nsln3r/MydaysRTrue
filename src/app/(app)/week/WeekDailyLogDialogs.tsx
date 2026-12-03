@@ -13,6 +13,7 @@ import { saveMobileGamesDailyLogAction } from "@/app/(app)/mobile-games-actions"
 import { saveSmokeFreeDailyLogAction } from "@/app/(app)/smoke-free-actions";
 import { Button } from "@/components/Button/Button";
 import { Input } from "@/components/Input/Input";
+import { SavedShakePicker } from "@/components/FoodMacroAssist/FoodMacroAssist";
 import { FoodMacroFields, MealLogExtras } from "@/components/MealLogExtras/MealLogExtras";
 import {
   foodMacroInput,
@@ -566,6 +567,18 @@ function IntakeKindForm({
       </div>
       {!logged ? (
         <>
+          {kind === "shake" ? (
+            <SavedShakePicker
+              localDate={date}
+              disabled={pending}
+              selectedName={description}
+              onPick={(picked) => {
+                setDescription(picked.name);
+                setCalories(picked.calories);
+                setProtein(picked.protein);
+              }}
+            />
+          ) : null}
           <Input
             label={INTAKE_DESCRIPTION_LABEL[kind]}
             value={description}

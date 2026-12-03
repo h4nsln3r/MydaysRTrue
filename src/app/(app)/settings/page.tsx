@@ -85,13 +85,24 @@ export default async function SettingsPage() {
         <header className={styles.cardHeader}>
           <div>
             <p className={styles.cardEyebrow}>Mat</p>
-            <h3 className={styles.h3}>Matlådor</h3>
+            <h3 className={styles.h3}>Mat</h3>
             <p className={styles.muted}>
-              Justera vad som finns kvar i kylen eller lägg till nya rätter.
+              Shaken, mat du äter ofta, och vad som finns kvar i kylen.
             </p>
           </div>
         </header>
         <div className={styles.stack}>
+          <Link href="/profile/foods" className={styles.tasksOverviewLink}>
+            <span className={styles.tasksOverviewText}>
+              <span className={styles.tasksOverviewTitle}>Sparad mat</span>
+              <span className={styles.muted}>
+                Veckans shake och mat som fylls i automatiskt.
+              </span>
+            </span>
+            <span className={styles.tasksOverviewArrow} aria-hidden>
+              →
+            </span>
+          </Link>
           <Link href="/profile/meal-boxes" className={styles.tasksOverviewLink}>
             <span className={styles.tasksOverviewText}>
               <span className={styles.tasksOverviewTitle}>

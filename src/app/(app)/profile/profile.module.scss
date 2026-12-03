@@ -840,3 +840,164 @@
     border-radius: $radius-md;
     background: $color-ink-soft;
 }
+
+.foodCard,
+.foodAddForm,
+.foodRow {
+    display: flex;
+    flex-direction: column;
+    gap: $space-3;
+}
+
+.foodCard,
+.foodAddForm {
+    padding: $space-4;
+    border: 1px solid $color-line;
+    border-radius: $radius-md;
+    background: $color-ink-soft;
+}
+
+.foodList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: $space-3;
+}
+
+.foodMacroRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: $space-2;
+}
+
+.foodAmount {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+}
+
+.unitChoices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-2;
+}
+
+.unitChoice,
+.unitChoiceOn {
+    margin: 0;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid $color-line;
+    border-radius: 999px;
+    background: transparent;
+    color: $color-cream;
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.unitChoiceOn {
+    border-color: $color-orange;
+    color: $color-orange;
+}
+
+.foodRename {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+}
+
+.foodRowActions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: $space-3;
+}
+
+.foodTotal {
+    margin: 0;
+    font-family: $font-mono;
+    color: $color-cream;
+    font-size: 0.92rem;
+}
+
+.recipeList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.recipeLine {
+    display: grid;
+    grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+    gap: $space-2;
+    align-items: start;
+    padding: $space-3 0;
+    border-top: 1px solid $color-line;
+}
+
+.recipeEdit {
+    list-style: none;
+    padding: $space-3 0;
+    border-top: 1px solid $color-line;
+}
+
+.recipeIndex {
+    font-family: $font-mono;
+    color: $color-orange;
+}
+
+.recipeBody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.recipeName {
+    color: $color-cream;
+}
+
+.recipeActions {
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+}
+
+.recipeAction {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: $color-cream;
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.recipeStep {
+    margin: 0;
+    color: $color-orange;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.recipeDraft {
+    display: flex;
+    flex-direction: column;
+    gap: $space-3;
+    padding-top: $space-3;
+    border-top: 1px solid $color-line;
+}
+
+.recipeButtons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-2;
+}

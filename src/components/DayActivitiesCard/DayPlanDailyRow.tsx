@@ -36,6 +36,8 @@ import {
   initialMealCookingMeta,
   validateMealCookingMeta,
 } from "@/components/MealCookingMeta/MealCookingMetaFields";
+import { listSavedFoodsAction } from "@/app/(app)/food-actions";
+import { SavedShakePicker } from "@/components/FoodMacroAssist/FoodMacroAssist";
 import { FoodMacroFields, MealLogExtras } from "@/components/MealLogExtras/MealLogExtras";
 import {
   foodDrinkSummary,
@@ -47,6 +49,7 @@ import {
   parseFoodRating,
 } from "@/lib/meal-log";
 import { formatInteger } from "@/lib/format";
+import { shareOfBatch, type SavedFood } from "@/lib/saved-foods";
 import type { DayPlanItem } from "@/lib/day-plan";
 import {
   dayPlanItemAccent,
@@ -1009,6 +1012,18 @@ function IntakePlanRow(
       planningMode={props.planningMode}
     >
       {error ? <p className={styles.error}>{error}</p> : null}
+      {kind === "shake" ? (
+        <SavedShakePicker
+          localDate={date}
+          disabled={pending}
+          selectedName={description}
+          onPick={(picked) => {
+            setDescription(picked.name);
+            setCalories(picked.calories);
+            setProtein(picked.protein);
+          }}
+        />
+      ) : null}
       <Input
         label={INTAKE_DESCRIPTION_LABEL[kind]}
         value={description}
@@ -1112,6 +1127,7 @@ function HabitPlanRow(
     item.quantity != null ? String(item.quantity) : isShake ? "2" : "",
   );
   const [error, setError] = useState<string | null>(null);
+  const [shakeRecipes, setShakeRecipes] = useState<SavedFood[]>([]);
   const [, startTransition] = useTransition();
 
   useEffect(() => {
@@ -1120,6 +1136,18 @@ function HabitPlanRow(
       item.quantity != null ? String(item.quantity) : isShake ? "2" : "",
     );
   }, [item.note, item.quantity, isShake]);
+
+  useEffect(() => {
+    if (!isShake) return;
+    let cancelled = false;
+    listSavedFoodsAction().then((res) => {
+      if (cancelled || !res.ok) return;
+      setShakeRecipes(res.foods.filter((food) => food.kind === "shake"));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isShake]);
 
   const parsedQuantity = parseShakeQuantity(quantity);
   const otherBatches = item.shakeBatches.filter((b) => {
@@ -1136,6 +1164,19 @@ function HabitPlanRow(
           otherBatches,
         )
       : null;
+  const portionHint =
+    isShake && parsedQuantity != null
+      ? shakeRecipes
+          .map((recipe) => {
+            const label = foodMacroLabel(
+              shareOfBatch(recipe.calories, parsedQuantity),
+              shareOfBatch(recipe.proteinG, parsedQuantity),
+            );
+            return label ? `${recipe.name}: ${label} per shake` : null;
+          })
+          .filter(Boolean)
+          .join(" · ")
+      : "";
   const detail = [
     isShake && item.quantity != null ? `${item.quantity} st` : null,
     item.note?.trim() || null,
@@ -1230,7 +1271,15 @@ function HabitPlanRow(
           step={1}
           value={quantity}
           onChange={(e) => setQuantity(e.target.value)}
-          hint={shakeHint ?? "En shake per dryckesdag. Nästa gång blir dagen innan du behöver dricka igen."}
+          hint={
+            [
+              portionHint || null,
+              shakeHint ??
+                "En shake per dryckesdag. Receptet delas på det här antalet när du dricker en.",
+            ]
+              .filter(Boolean)
+              .join(" ")
+          }
           autoFocus={!done}
           disabled={pending}
         />

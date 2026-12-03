@@ -10,6 +10,33 @@ export interface SavedFood {
   proteinG: number | null;
 }
 
+export interface SavedFoodIngredient {
+  id: string;
+  savedFoodId: string;
+  name: string;
+  amount: number | null;
+  unit: string | null;
+  calories: number | null;
+  proteinG: number | null;
+  sortOrder: number;
+}
+
+export const FOOD_AMOUNT_UNITS = ["g", "dl", "ml", "msk", "tsk", "st"] as const;
+
+export function formatFoodAmount(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  return String(rounded);
+}
+
+/** One shake when the whole recipe was split into `servings` portions. */
+export function shareOfBatch(
+  total: number | null,
+  servings: number | null,
+): number | null {
+  if (total == null || servings == null || servings <= 0) return null;
+  return Math.round(total / servings);
+}
+
 export interface FoodEstimateItem {
   name: string;
   quantity: number;

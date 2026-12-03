@@ -20,6 +20,7 @@ import {
   type IntakeKind,
 } from "@/lib/intake";
 import { formatMl } from "@/lib/water";
+import { SavedShakePicker } from "@/components/FoodMacroAssist/FoodMacroAssist";
 import { FoodMacroFields } from "@/components/MealLogExtras/MealLogExtras";
 import { foodMacroInput, foodMacroLabel, parseFoodMacros } from "@/lib/meal-log";
 import {
@@ -302,6 +303,19 @@ function IntakeForm({ kind, date, initial, onCancel, onSaved }: IntakeFormProps)
           ×
         </button>
       </div>
+
+      {kind === "shake" ? (
+        <SavedShakePicker
+          localDate={date}
+          disabled={pending}
+          selectedName={description}
+          onPick={(picked) => {
+            setDescription(picked.name);
+            setCalories(picked.calories);
+            setProtein(picked.protein);
+          }}
+        />
+      ) : null}
 
       <Input
         label={INTAKE_DESCRIPTION_LABEL[kind]}

@@ -15,6 +15,7 @@ import {
   WEIGHT_TIMES_OF_DAY,
   type WeightDayContext,
   type WeightTimeOfDay,
+  weightTimeOfDayNow,
 } from "@/lib/weight";
 import styles from "./WeightDayCard.module.scss";
 
@@ -43,26 +44,21 @@ function WeightDayCardContent({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [timeOfDay, setTimeOfDay] = useState<WeightTimeOfDay | null>(
-    context.log?.timeOfDay ?? null,
+  const [timeOfDay, setTimeOfDay] = useState<WeightTimeOfDay>(
+    context.log?.timeOfDay ?? weightTimeOfDayNow(),
   );
   const [weightKg, setWeightKg] = useState(
     context.log ? String(context.log.weightKg) : "",
   );
 
   useEffect(() => {
-    setTimeOfDay(context.log?.timeOfDay ?? null);
+    setTimeOfDay(context.log?.timeOfDay ?? weightTimeOfDayNow());
     setWeightKg(context.log ? String(context.log.weightKg) : "");
   }, [context.log]);
 
   const logged = Boolean(context.log);
 
   const save = () => {
-    if (!timeOfDay) {
-      setError("Välj om du vägde dig på morgon, dag eller kväll.");
-      return;
-    }
-
     const parsed = Number(weightKg.replace(",", "."));
     if (!Number.isFinite(parsed) || parsed <= 0) {
       setError("Ange din vikt i kg.");
@@ -89,7 +85,7 @@ function WeightDayCardContent({
         setError(res.error ?? "Kunde inte ta bort.");
         return;
       }
-      setTimeOfDay(null);
+      setTimeOfDay(weightTimeOfDayNow());
       setWeightKg("");
       router.refresh();
     });

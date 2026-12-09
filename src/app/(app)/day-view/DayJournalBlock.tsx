@@ -56,6 +56,7 @@ export async function DayJournalBlock({ date }: { date: string }) {
     moodNote: mood.note,
     moodLoggedAt: mood.loggedAt,
     weightKg: weightDay.log?.weightKg ?? null,
+    weightLoggedAt: weightDay.log?.loggedAt ?? null,
     work,
     tripDay: leave.tripDay,
   });

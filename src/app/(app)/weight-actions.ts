@@ -218,13 +218,20 @@ export async function saveWeightLogAction(input: {
 
   const rounded = Math.round(input.weightKg * 100) / 100;
 
+  const { data: existing } = await supabase
+    .from("weight_logs")
+    .select("logged_at")
+    .eq("user_id", user.id)
+    .eq("local_date", input.localDate)
+    .maybeSingle();
+
   const { error } = await supabase.from("weight_logs").upsert(
     {
       user_id: user.id,
       local_date: input.localDate,
       time_of_day: input.timeOfDay,
       weight_kg: rounded,
-      logged_at: new Date().toISOString(),
+      logged_at: existing?.logged_at ?? new Date().toISOString(),
     },
     { onConflict: "user_id,local_date" },
   );

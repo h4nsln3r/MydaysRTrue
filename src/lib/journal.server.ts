@@ -113,6 +113,8 @@ export interface JournalDayContext {
   /** First time the day's mood was saved. */
   moodLoggedAt?: string | null;
   weightKg: number | null;
+  /** When the weigh-in was saved. Keeps the journal on that clock time. */
+  weightLoggedAt?: string | null;
   work: WorkDailyLog | null;
   tripDay?: TripDayContext | null;
   trackers?: JournalDailyTrackers;
@@ -493,7 +495,7 @@ function buildAutoEntries(ctx: JournalDayContext): JournalDisplayEntry[] {
       icon: "⚖️",
       title: "Vikt",
       body: formatWeightKg(ctx.weightKg),
-      at: `${ctx.localDate}T08:00:00.000Z`,
+      at: ctx.weightLoggedAt ?? `${ctx.localDate}T12:00:00.000Z`,
       editable: false,
     });
   }
@@ -1105,9 +1107,15 @@ function monthlyTasksForDate(
   );
 }
 
-function weightForDate(weightPlan: WeightWeekPlan, localDate: string): number | null {
+function weightForDate(
+  weightPlan: WeightWeekPlan,
+  localDate: string,
+): { weightKg: number; loggedAt: string } | null {
   if (!weightPlan.enabled || weightPlan.log?.localDate !== localDate) return null;
-  return weightPlan.log.weightKg;
+  return {
+    weightKg: weightPlan.log.weightKg,
+    loggedAt: weightPlan.log.loggedAt,
+  };
 }
 
 export function buildDailyJournal(
@@ -1173,6 +1181,7 @@ export async function getWeekJournalSummary(
   const days: WeekJournalDay[] = [];
   for (let i = 0; i < 7; i++) {
     const localDate = addDaysISO(context.weekStart, i);
+    const weight = weightForDate(context.weightPlan, localDate);
     const dayCtx: JournalDayContext = {
       localDate,
       gymSessions: sessionsForDate(context.gymSessions, localDate),
@@ -1186,7 +1195,8 @@ export async function getWeekJournalSummary(
       mood: moods.get(localDate)?.mood ?? null,
       moodNote: moods.get(localDate)?.note ?? null,
       moodLoggedAt: moods.get(localDate)?.loggedAt ?? null,
-      weightKg: weightForDate(context.weightPlan, localDate),
+      weightKg: weight?.weightKg ?? null,
+      weightLoggedAt: weight?.loggedAt ?? null,
       work: context.workByDate.get(localDate) ?? null,
       tripDay: context.tripByDate?.get(localDate) ?? null,
       trackers: trackersByDate.get(localDate),

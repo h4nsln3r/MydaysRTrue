@@ -16,6 +16,7 @@ import {
   WEIGHT_TIMES_OF_DAY,
   type WeightDayContext,
   type WeightTimeOfDay,
+  weightTimeOfDayNow,
 } from "@/lib/weight";
 import { ActivityCategoryBadge } from "@/components/ActivityCategoryBadge/ActivityCategoryBadge";
 import { PlanCadenceBadge } from "@/components/PlanCadenceBadge/PlanCadenceBadge";
@@ -64,8 +65,8 @@ export function WeightActivityRow({
   const done = logged;
   const showReschedule = canReschedule && !done && !planningMode;
   const category = trainingCategory("weight");
-  const [timeOfDay, setTimeOfDay] = useState<WeightTimeOfDay | null>(
-    context.log?.timeOfDay ?? null,
+  const [timeOfDay, setTimeOfDay] = useState<WeightTimeOfDay>(
+    context.log?.timeOfDay ?? weightTimeOfDayNow(),
   );
   const [weightKg, setWeightKg] = useState(
     context.log ? String(context.log.weightKg) : "",
@@ -73,15 +74,11 @@ export function WeightActivityRow({
   const [, startTransition] = useTransition();
 
   useEffect(() => {
-    setTimeOfDay(context.log?.timeOfDay ?? null);
+    setTimeOfDay(context.log?.timeOfDay ?? weightTimeOfDayNow());
     setWeightKg(context.log ? String(context.log.weightKg) : "");
   }, [context.log]);
 
   const save = () => {
-    if (!timeOfDay) {
-      onError("Välj om du vägde dig på morgon, dag eller kväll.");
-      return;
-    }
     const parsed = Number(weightKg.replace(",", "."));
     if (!Number.isFinite(parsed) || parsed <= 0) {
       onError("Ange din vikt i kg.");
@@ -108,7 +105,7 @@ export function WeightActivityRow({
     startTransition(async () => {
       const res = await clearWeightLogAction(context.localDate);
       if (!res.ok) onError(res.error ?? "Kunde inte ta bort.");
-      setTimeOfDay(null);
+      setTimeOfDay(weightTimeOfDayNow());
       setWeightKg("");
       onPendingId(null);
       onDone();

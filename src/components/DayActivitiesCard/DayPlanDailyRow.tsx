@@ -1052,6 +1052,7 @@ function IntakePlanRow(
         <FoodMacroFields
           description={description}
           foodKind={intakeMacroFoodKind(kind)}
+          localDate={date}
           onDescription={setDescription}
           calories={calories}
           protein={protein}

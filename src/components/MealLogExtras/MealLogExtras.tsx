@@ -192,6 +192,8 @@ interface FoodMacroFieldsProps {
   resetKey: string;
   description?: string;
   foodKind?: SavedFoodKind;
+  /** Used to split a saved shake batch into the one drink being logged. */
+  localDate?: string;
   onDescription?: (value: string) => void;
   onCalories: (value: string) => void;
   onProtein: (value: string) => void;
@@ -205,6 +207,7 @@ export function FoodMacroFields({
   resetKey,
   description,
   foodKind = "food",
+  localDate,
   onDescription,
   onCalories,
   onProtein,
@@ -281,6 +284,7 @@ export function FoodMacroFields({
               calories={calories}
               protein={protein}
               disabled={disabled}
+              localDate={localDate}
               armed={armed}
               allowAuto={!edited.current}
               suggestNonce={suggestNonce}

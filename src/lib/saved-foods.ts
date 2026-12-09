@@ -37,6 +37,23 @@ export function shareOfBatch(
   return Math.round(total / servings);
 }
 
+/**
+ * A saved shake stores the whole batch. Logging one drink uses one share of
+ * that batch. `servings` of 1, or unknown, leaves the estimate as stored.
+ */
+export function shakePortionEstimate(
+  estimate: FoodEstimate,
+  servings: number | null,
+): FoodEstimate {
+  if (servings == null || servings <= 1) return estimate;
+  const items = estimate.items.map((item) => ({
+    ...item,
+    caloriesEach: shareOfBatch(item.caloriesEach, servings),
+    proteinEach: shareOfBatch(item.proteinEach, servings),
+  }));
+  return foodEstimateFromItems(items, estimate.source) ?? estimate;
+}
+
 export interface FoodEstimateItem {
   name: string;
   quantity: number;

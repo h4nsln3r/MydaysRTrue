@@ -10,6 +10,8 @@ import {
 } from "@/app/(app)/food-actions";
 import {
   matchSavedFoods,
+  normFoodName,
+  shakePortionEstimate,
   shareOfBatch,
   type FoodEstimate,
   type FoodEstimateItem,
@@ -24,6 +26,8 @@ interface FoodMacroAssistProps {
   calories: string;
   protein: string;
   disabled?: boolean;
+  /** Day being logged. Shakes split the saved batch by how many were made. */
+  localDate?: string;
   /** True after the user changes the description, so existing logs are left alone. */
   armed: boolean;
   /** False after the user types their own kcal or protein. */
@@ -58,6 +62,7 @@ export function FoodMacroAssist({
   calories,
   protein,
   disabled = false,
+  localDate,
   armed,
   allowAuto,
   suggestNonce,
@@ -66,6 +71,8 @@ export function FoodMacroAssist({
   onDescription,
 }: FoodMacroAssistProps) {
   const [foods, setFoods] = useState<SavedFood[]>([]);
+  const [servings, setServings] = useState<number | null>(null);
+  const [servingsReady, setServingsReady] = useState(kind !== "shake");
   const [estimate, setEstimate] = useState<FoodEstimate | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"suggest" | "save" | null>(null);
@@ -89,14 +96,45 @@ export function FoodMacroAssist({
   }, []);
 
   useEffect(() => {
+    if (kind !== "shake" || !localDate) {
+      setServings(null);
+      setServingsReady(true);
+      return;
+    }
+    let cancelled = false;
+    setServingsReady(false);
+    latestShakeServingAction({ localDate }).then((res) => {
+      if (cancelled) return;
+      setServings(res.ok ? res.servings : null);
+      setServingsReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, localDate]);
+
+  useEffect(() => {
     if (!armed || !allowAuto) return;
+    if (kind === "shake" && !servingsReady) return;
     const match = matchSavedFoods(description, foods, kind);
     if (!match) return;
-    onCalories(asField(match.calories));
-    onProtein(asField(match.proteinG));
-    setEstimate(match);
+    const portion =
+      kind === "shake" ? shakePortionEstimate(match, servings) : match;
+    onCalories(asField(portion.calories));
+    onProtein(asField(portion.proteinG));
+    setEstimate(portion);
     setError(null);
-  }, [allowAuto, armed, description, foods, kind, onCalories, onProtein]);
+  }, [
+    allowAuto,
+    armed,
+    description,
+    foods,
+    kind,
+    onCalories,
+    onProtein,
+    servings,
+    servingsReady,
+  ]);
 
   useEffect(() => {
     if (suggestNonce === 0 || suggestNonce === lastNonce.current) return;
@@ -182,9 +220,13 @@ export function FoodMacroAssist({
   };
 
   const shakes = foods.filter((food) => food.kind === "shake");
+  const savedShake = shakes.find(
+    (food) => normFoodName(food.name) === normFoodName(description),
+  );
   const single = estimate?.items.length === 1 ? estimate.items[0] : null;
   const canSaveShake =
     kind === "shake" &&
+    savedShake == null &&
     description.trim().length > 0 &&
     description.trim().length <= 80 &&
     (calories.trim() !== "" || protein.trim() !== "");

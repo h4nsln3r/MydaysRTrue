@@ -25,6 +25,9 @@ import {
   GYM_WARMUPS,
   GYM_WARMUP_ICON,
   GYM_WARMUP_LABEL,
+  GYM_WARMUP_OTHER_MAX,
+  gymWarmupOtherError,
+  gymWarmupOtherValue,
   type GymSessionForWeek,
   type GymWarmup,
 } from "@/lib/gym";
@@ -189,13 +192,17 @@ function GymForm({
   const [warmup, setWarmup] = useState<GymWarmup | null>(
     session.placement.warmup,
   );
+  const [warmupOther, setWarmupOther] = useState(
+    session.placement.warmupOther ?? "",
+  );
   const [note, setNote] = useState(session.placement.note ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const complete = () => {
-    if (!warmup) {
-      setError("Välj uppvärmning innan du markerar klart.");
+    const otherError = gymWarmupOtherError(warmup, warmupOther);
+    if (otherError) {
+      setError(otherError);
       return;
     }
     setError(null);
@@ -204,6 +211,7 @@ function GymForm({
         templateId: session.id,
         weekStart,
         warmup,
+        warmupOther: gymWarmupOtherValue(warmup, warmupOther),
         note,
       });
       if (!res.ok) {
@@ -231,7 +239,7 @@ function GymForm({
 
   return (
     <>
-      <p className={styles.fieldLabel}>Uppvärmning</p>
+      <p className={styles.fieldLabel}>Uppvärmning (valfritt)</p>
       <div className={styles.warmupRow}>
         {GYM_WARMUPS.map((w) => (
           <button
@@ -244,7 +252,7 @@ function GymForm({
               .filter(Boolean)
               .join(" ")}
             aria-pressed={warmup === w}
-            onClick={() => setWarmup(w)}
+            onClick={() => setWarmup((current) => (current === w ? null : w))}
             disabled={pending}
           >
             <span aria-hidden>{GYM_WARMUP_ICON[w]}</span>
@@ -252,6 +260,16 @@ function GymForm({
           </button>
         ))}
       </div>
+      {warmup === "annat" ? (
+        <Input
+          label="Vad gjorde du?"
+          value={warmupOther}
+          onChange={(e) => setWarmupOther(e.target.value)}
+          placeholder="t.ex. löpband eller stretch"
+          maxLength={GYM_WARMUP_OTHER_MAX}
+          disabled={pending}
+        />
+      ) : null}
       <Input
         label="Kommentar"
         value={note}

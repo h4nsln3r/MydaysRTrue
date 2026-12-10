@@ -1732,6 +1732,30 @@ export interface Database {
         };
         Relationships: [];
       };
+      diary_questions: {
+        Row: {
+          id: string;
+          user_id: string;
+          question: string;
+          answer: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          question: string;
+          answer: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          question?: string;
+          answer?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       period_stories: {
         Row: {
           user_id: string;
@@ -1956,7 +1980,8 @@ export interface Database {
           week_start: string;
           weekday: number | null;
           day_sort_order: number;
-          warmup: "skidor" | "rodd" | "cykel" | "crosstrainer" | "magmaskin" | null;
+          warmup: "skidor" | "rodd" | "cykel" | "crosstrainer" | "magmaskin" | "annat" | null;
+          warmup_other: string | null;
           done_at: string | null;
           note: string | null;
           created_at: string;
@@ -1969,7 +1994,8 @@ export interface Database {
           week_start: string;
           weekday?: number | null;
           day_sort_order?: number;
-          warmup?: "skidor" | "rodd" | "cykel" | "crosstrainer" | "magmaskin" | null;
+          warmup?: "skidor" | "rodd" | "cykel" | "crosstrainer" | "magmaskin" | "annat" | null;
+          warmup_other?: string | null;
           done_at?: string | null;
           note?: string | null;
           created_at?: string;
@@ -1982,7 +2008,8 @@ export interface Database {
           week_start?: string;
           weekday?: number | null;
           day_sort_order?: number;
-          warmup?: "skidor" | "rodd" | "cykel" | "crosstrainer" | "magmaskin" | null;
+          warmup?: "skidor" | "rodd" | "cykel" | "crosstrainer" | "magmaskin" | "annat" | null;
+          warmup_other?: string | null;
           done_at?: string | null;
           note?: string | null;
           created_at?: string;

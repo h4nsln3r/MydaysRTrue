@@ -17,6 +17,7 @@ import {
 } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/Button/Button";
+import { Input } from "@/components/Input/Input";
 import {
   completeGymSessionAction,
   moveGymSessionAction,
@@ -26,7 +27,11 @@ import {
 import {
   GYM_WARMUP_ICON,
   GYM_WARMUP_LABEL,
+  GYM_WARMUP_OTHER_MAX,
   GYM_WARMUPS,
+  gymWarmupOtherError,
+  gymWarmupOtherValue,
+  gymWarmupSummary,
   type GymSessionForWeek,
   type GymWarmup,
 } from "@/lib/gym";
@@ -388,11 +393,19 @@ function SessionRowContent({
   const [warmup, setWarmup] = useState<GymWarmup | null>(
     session.placement.warmup,
   );
+  const [warmupOther, setWarmupOther] = useState(
+    session.placement.warmupOther ?? "",
+  );
   const [, startTransition] = useTransition();
+  const savedWarmup = gymWarmupSummary(
+    session.placement.warmup,
+    session.placement.warmupOther,
+  );
 
   const complete = () => {
-    if (!warmup) {
-      onError("Välj uppvärmning innan du markerar klart.");
+    const otherError = gymWarmupOtherError(warmup, warmupOther);
+    if (otherError) {
+      onError(otherError);
       return;
     }
     onError(null);
@@ -402,6 +415,7 @@ function SessionRowContent({
         templateId: session.id,
         weekStart,
         warmup,
+        warmupOther: gymWarmupOtherValue(warmup, warmupOther),
       });
       if (!res.ok) onError(res.error ?? "Could not save.");
       onPendingId(null);
@@ -419,6 +433,7 @@ function SessionRowContent({
       });
       if (!res.ok) onError(res.error ?? "Could not undo.");
       setWarmup(null);
+      setWarmupOther("");
       onPendingId(null);
       onDone();
     });
@@ -492,10 +507,9 @@ function SessionRowContent({
           {session.description ? (
             <span className={styles.sessionDesc}>{session.description}</span>
           ) : null}
-          {done && session.placement.warmup ? (
+          {done && savedWarmup ? (
             <span className={styles.warmupBadge}>
-              {GYM_WARMUP_ICON[session.placement.warmup]}{" "}
-              {GYM_WARMUP_LABEL[session.placement.warmup]}
+              {savedWarmup.icon} {savedWarmup.label}
             </span>
           ) : null}
         </span>
@@ -540,7 +554,7 @@ function SessionRowContent({
 
           {!done ? (
             <>
-              <p className={styles.actionsLabel}>Uppvärmning</p>
+              <p className={styles.actionsLabel}>Uppvärmning (valfritt)</p>
               <div className={styles.warmupRow}>
                 {GYM_WARMUPS.map((w) => (
                   <button
@@ -553,7 +567,9 @@ function SessionRowContent({
                       .filter(Boolean)
                       .join(" ")}
                     aria-pressed={warmup === w}
-                    onClick={() => setWarmup(w)}
+                    onClick={() =>
+                      setWarmup((current) => (current === w ? null : w))
+                    }
                     disabled={pending}
                   >
                     <span aria-hidden>{GYM_WARMUP_ICON[w]}</span>
@@ -561,6 +577,16 @@ function SessionRowContent({
                   </button>
                 ))}
               </div>
+              {warmup === "annat" ? (
+                <Input
+                  label="Vad gjorde du?"
+                  value={warmupOther}
+                  onChange={(e) => setWarmupOther(e.target.value)}
+                  placeholder="t.ex. löpband eller stretch"
+                  maxLength={GYM_WARMUP_OTHER_MAX}
+                  disabled={pending}
+                />
+              ) : null}
               <Button
                 type="button"
                 variant="primary"

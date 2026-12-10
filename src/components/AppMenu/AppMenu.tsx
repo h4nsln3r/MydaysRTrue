@@ -47,6 +47,12 @@ const viewRoutes: ViewRoute[] = [
 
 const menuRoutes: MenuRoute[] = [
   {
+    href: "/ask",
+    label: "Fråga",
+    icon: <AskIcon />,
+    isActive: (pathname) => pathname.startsWith("/ask"),
+  },
+  {
     href: "/profile",
     label: "Profile",
     icon: <UserIcon />,
@@ -392,6 +398,14 @@ function PeriodBarTitle({
     );
   }
 
+  if (pathname.startsWith("/ask")) {
+    return (
+      <div className={styles.daySlot}>
+        <span className={[styles.dayTitle, styles.periodTitle].join(" ")}>Fråga</span>
+      </div>
+    );
+  }
+
   if (pathname.startsWith("/year")) {
     const raw = searchParams.get("y");
     const year = raw && /^\d{4}$/.test(raw) ? Number(raw) : Number(today.slice(0, 4));
@@ -505,6 +519,21 @@ function MenuIcon() {
         strokeWidth="2"
         strokeLinecap="round"
       />
+    </svg>
+  );
+}
+
+function AskIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+      <path
+        d="M9.2 9.2a2.8 2.8 0 1 1 3.6 2.7c-.8.3-1.3 1-1.3 1.8V15"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path d="M12 18h.01" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
     </svg>
   );
 }

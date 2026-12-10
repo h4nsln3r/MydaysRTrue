@@ -12,7 +12,7 @@ import type { SportSessionForWeek } from "@/lib/sport";
 import { formatSportDetail } from "@/lib/sport";
 import { addDaysISO, isoWeekdayFromLocalISO } from "@/lib/date";
 import type { GymSessionForWeek } from "@/lib/gym";
-import { GYM_WARMUP_LABEL } from "@/lib/gym";
+import { gymWarmupSummary } from "@/lib/gym";
 import {
   applyJournalEntryEdits,
   applyJournalEntryOrder,
@@ -350,8 +350,16 @@ function buildAutoEntries(ctx: JournalDayContext): JournalDisplayEntry[] {
     if (!s.placement.doneAt) continue;
     const userNote = s.placement.note?.trim();
     const parts: string[] = [];
-    if (!userNote && s.placement.warmup) {
-      parts.push(`Uppvärmning: ${GYM_WARMUP_LABEL[s.placement.warmup]}`);
+    const warmup = gymWarmupSummary(
+      s.placement.warmup,
+      s.placement.warmupOther,
+    );
+    if (!userNote && warmup) {
+      parts.push(
+        s.placement.warmup === "annat"
+          ? warmup.label
+          : `Uppvärmning: ${warmup.label}`,
+      );
     }
     entries.push({
       id: `gym-${s.placement.id}`,

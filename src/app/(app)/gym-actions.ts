@@ -2,7 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { isGymWarmup, type GymWarmup } from "@/lib/gym";
+import {
+  gymWarmupOtherError,
+  gymWarmupOtherValue,
+  isGymWarmup,
+  type GymWarmup,
+} from "@/lib/gym";
 import type { Weekday } from "@/lib/tasks";
 import { nextWeekDaySortOrder } from "@/lib/week-plan-order.server";
 import { clearPlacementJournalEdit } from "@/lib/journal.server";
@@ -139,20 +144,23 @@ export async function updateGymDefaultWeekdayAction(input: {
   return { ok: true };
 }
 
-/** Mark a gym pass as done with the chosen warmup. */
+/** Mark a gym pass as done. Warmup is optional; "annat" needs a short label. */
 export async function completeGymSessionAction(input: {
   templateId: string;
   weekStart: string;
-  warmup: GymWarmup;
+  warmup: GymWarmup | null;
+  warmupOther?: string | null;
   note?: string;
 }): Promise<ActionResult> {
   if (!input.templateId) return { ok: false, error: "Missing pass id." };
   if (!isMonday(input.weekStart)) {
     return { ok: false, error: "Week must start on a Monday." };
   }
-  if (!isGymWarmup(input.warmup)) {
-    return { ok: false, error: "Choose a warmup." };
+  if (input.warmup != null && !isGymWarmup(input.warmup)) {
+    return { ok: false, error: "Ogiltig uppvärmning." };
   }
+  const otherError = gymWarmupOtherError(input.warmup, input.warmupOther);
+  if (otherError) return { ok: false, error: otherError };
 
   const note = input.note?.trim() || null;
   if (note && note.length > 280) {
@@ -181,6 +189,7 @@ export async function completeGymSessionAction(input: {
     .from("gym_week_placements")
     .update({
       warmup: input.warmup,
+      warmup_other: gymWarmupOtherValue(input.warmup, input.warmupOther),
       done_at: existing.done_at ?? new Date().toISOString(),
       note,
     })
@@ -269,6 +278,7 @@ export async function uncompleteGymSessionAction(input: {
     .from("gym_week_placements")
     .update({
       warmup: null,
+      warmup_other: null,
       done_at: null,
       note: null,
     })

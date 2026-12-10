@@ -15,7 +15,11 @@ import {
 import {
   GYM_WARMUP_ICON,
   GYM_WARMUP_LABEL,
+  GYM_WARMUP_OTHER_MAX,
   GYM_WARMUPS,
+  gymWarmupOtherError,
+  gymWarmupOtherValue,
+  gymWarmupSummary,
   type GymSessionForWeek,
   type GymWarmup,
 } from "@/lib/gym";
@@ -175,16 +179,26 @@ export function GymSessionRow({
   const [warmup, setWarmup] = useState<GymWarmup | null>(
     session.placement.warmup,
   );
+  const [warmupOther, setWarmupOther] = useState(
+    session.placement.warmupOther ?? "",
+  );
   const [note, setNote] = useState(session.placement.note ?? "");
   const [, startTransition] = useTransition();
+  const savedWarmup = gymWarmupSummary(
+    session.placement.warmup,
+    session.placement.warmupOther,
+  );
   const completionDirty =
     done &&
     (warmup !== session.placement.warmup ||
+      gymWarmupOtherValue(warmup, warmupOther) !==
+        (session.placement.warmupOther ?? null) ||
       note !== (session.placement.note ?? ""));
 
   const complete = () => {
-    if (!warmup) {
-      onError("Välj uppvärmning innan du markerar klart.");
+    const otherError = gymWarmupOtherError(warmup, warmupOther);
+    if (otherError) {
+      onError(otherError);
       return;
     }
     onError(null);
@@ -194,6 +208,7 @@ export function GymSessionRow({
         templateId: session.id,
         weekStart,
         warmup,
+        warmupOther: gymWarmupOtherValue(warmup, warmupOther),
         note,
       });
       if (!res.ok) onError(res.error ?? "Kunde inte spara.");
@@ -212,6 +227,7 @@ export function GymSessionRow({
       });
       if (!res.ok) onError(res.error ?? "Kunde inte ångra.");
       setWarmup(null);
+      setWarmupOther("");
       setNote("");
       onPendingId(null);
       onDone();
@@ -304,10 +320,9 @@ export function GymSessionRow({
           {session.description ? (
             <span className={styles.sessionDesc}>{session.description}</span>
           ) : null}
-          {done && session.placement.warmup ? (
+          {done && savedWarmup ? (
             <span className={styles.warmupBadge}>
-              {GYM_WARMUP_ICON[session.placement.warmup]}{" "}
-              {GYM_WARMUP_LABEL[session.placement.warmup]}
+              {savedWarmup.icon} {savedWarmup.label}
             </span>
           ) : null}
           {done && session.placement.note ? (
@@ -337,7 +352,7 @@ export function GymSessionRow({
 
       {expanded && !planningMode ? (
         <div className={styles.sessionActions}>
-          <p className={styles.actionsLabel}>Uppvärmning</p>
+          <p className={styles.actionsLabel}>Uppvärmning (valfritt)</p>
           <div className={styles.warmupRow}>
             {GYM_WARMUPS.map((w) => (
               <button
@@ -350,7 +365,9 @@ export function GymSessionRow({
                   .filter(Boolean)
                   .join(" ")}
                 aria-pressed={warmup === w}
-                onClick={() => setWarmup(w)}
+                onClick={() =>
+                  setWarmup((current) => (current === w ? null : w))
+                }
                 disabled={pending}
               >
                 <span aria-hidden>{GYM_WARMUP_ICON[w]}</span>
@@ -358,6 +375,16 @@ export function GymSessionRow({
               </button>
             ))}
           </div>
+          {warmup === "annat" ? (
+            <Input
+              label="Vad gjorde du?"
+              value={warmupOther}
+              onChange={(e) => setWarmupOther(e.target.value)}
+              placeholder="t.ex. löpband eller stretch"
+              maxLength={GYM_WARMUP_OTHER_MAX}
+              disabled={pending}
+            />
+          ) : null}
           <Input
             label="Kommentar"
             value={note}

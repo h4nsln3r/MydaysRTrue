@@ -6,11 +6,7 @@ import type { CardioSessionForWeek } from "@/lib/cardio";
 import { CARDIO_WEEKLY_GOAL, cardioSessionDisplay, formatCardioDetail } from "@/lib/cardio";
 import type { SportSessionForWeek } from "@/lib/sport";
 import { formatSportDetail } from "@/lib/sport";
-import {
-  GYM_WARMUP_ICON,
-  GYM_WARMUP_LABEL,
-  type GymSessionForWeek,
-} from "@/lib/gym";
+import { gymWarmupSummary, type GymSessionForWeek } from "@/lib/gym";
 import type { Habit, HabitStatus, MealRestaurant } from "@/lib/habits";
 import type { UserSport } from "@/lib/sports";
 import { formatHabitPoints, visibleHabitStatuses } from "@/lib/habits";
@@ -590,17 +586,19 @@ function renderTrainingRow(
           byWeekday={ctx.gymByWeekday}
           done={ctx.gymDone}
           total={ctx.placedGym.length}
-          renderSession={(s) => ({
-            icon: s.icon,
-            done: Boolean(s.placement.doneAt),
-            title: s.placement.warmup
-              ? `${s.label} · ${GYM_WARMUP_LABEL[s.placement.warmup]}`
-              : s.label,
-            warmupIcon:
-              s.placement.doneAt && s.placement.warmup
-                ? GYM_WARMUP_ICON[s.placement.warmup]
-                : undefined,
-          })}
+          renderSession={(s) => {
+            const warmup = gymWarmupSummary(
+              s.placement.warmup,
+              s.placement.warmupOther,
+            );
+            return {
+              icon: s.icon,
+              done: Boolean(s.placement.doneAt),
+              title: warmup ? `${s.label} · ${warmup.label}` : s.label,
+              warmupIcon:
+                s.placement.doneAt && warmup ? warmup.icon : undefined,
+            };
+          }}
         />
       );
     case "cardio":

@@ -94,7 +94,11 @@ import { SAVINGS_CATEGORY_NAME } from "@/lib/monthly-bills";
 import {
   GYM_WARMUP_ICON,
   GYM_WARMUP_LABEL,
+  GYM_WARMUP_OTHER_MAX,
   GYM_WARMUPS,
+  gymWarmupOtherError,
+  gymWarmupOtherValue,
+  gymWarmupSummary,
   type GymWarmup,
 } from "@/lib/gym";
 import {
@@ -1516,6 +1520,9 @@ function ItemRowContent({
   const [warmup, setWarmup] = useState<GymWarmup | null>(
     item.kind === "gym" ? item.warmup : null,
   );
+  const [warmupOther, setWarmupOther] = useState(
+    item.kind === "gym" ? (item.session.placement.warmupOther ?? "") : "",
+  );
   const [gymNote, setGymNote] = useState(
     item.kind === "gym" ? (item.session.placement.note ?? "") : "",
   );
@@ -1937,8 +1944,9 @@ function ItemRowContent({
 
   const completeGym = () => {
     if (item.kind !== "gym") return;
-    if (!warmup) {
-      onError("Välj uppvärmning innan du markerar klart.");
+    const otherError = gymWarmupOtherError(warmup, warmupOther);
+    if (otherError) {
+      onError(otherError);
       return;
     }
     onError(null);
@@ -1948,6 +1956,7 @@ function ItemRowContent({
         templateId: item.templateId,
         weekStart,
         warmup,
+        warmupOther: gymWarmupOtherValue(warmup, warmupOther),
         note: gymNote,
       });
       if (!res.ok) onError(res.error ?? "Kunde inte spara.");
@@ -1967,6 +1976,7 @@ function ItemRowContent({
       });
       if (!res.ok) onError(res.error ?? "Kunde inte ångra.");
       setWarmup(null);
+      setWarmupOther("");
       setGymNote("");
       onPendingId(null);
       onDone();
@@ -2152,6 +2162,18 @@ function ItemRowContent({
     });
   };
 
+  const savedGymWarmup =
+    item.kind === "gym"
+      ? gymWarmupSummary(item.warmup, item.session.placement.warmupOther)
+      : null;
+
+  const gymDetail =
+    item.kind === "gym" && item.done && item.warmup === "annat" && savedGymWarmup
+      ? [savedGymWarmup.label, item.session.placement.note?.trim() || null]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined;
+
   const bathingDetail =
     item.kind === "bathing" && item.done
       ? [
@@ -2167,7 +2189,7 @@ function ItemRowContent({
   const detail =
     item.kind === "weight" && item.log
       ? `${formatWeightKg(item.log.weightKg)} · ${WEIGHT_TIME_LABEL[item.log.timeOfDay]}`
-      : bathingDetail ?? item.subtitle;
+      : gymDetail ?? bathingDetail ?? item.subtitle;
 
   return (
     <>
@@ -2271,13 +2293,13 @@ function ItemRowContent({
           style={{ borderColor: item.accent }}
         >
           {item.icon}
-          {item.kind === "gym" && item.done && item.warmup ? (
+          {item.kind === "gym" && item.done && savedGymWarmup ? (
             <span
               className={styles.warmupCorner}
-              aria-label={`Uppvärmning: ${GYM_WARMUP_LABEL[item.warmup]}`}
-              title={GYM_WARMUP_LABEL[item.warmup]}
+              aria-label={`Uppvärmning: ${savedGymWarmup.label}`}
+              title={savedGymWarmup.label}
             >
-              {GYM_WARMUP_ICON[item.warmup]}
+              {savedGymWarmup.icon}
             </span>
           ) : null}
         </span>
@@ -2613,7 +2635,7 @@ function ItemRowContent({
 
           {item.kind === "gym" && !item.done ? (
             <>
-              <p className={styles.actionsLabel}>Uppvärmning</p>
+              <p className={styles.actionsLabel}>Uppvärmning (valfritt)</p>
               <div className={styles.warmupRow}>
                 {GYM_WARMUPS.map((w) => (
                   <button
@@ -2626,7 +2648,7 @@ function ItemRowContent({
                       .filter(Boolean)
                       .join(" ")}
                     aria-pressed={warmup === w}
-                    onClick={() => setWarmup(w)}
+                    onClick={() => setWarmup((current) => (current === w ? null : w))}
                     disabled={pending}
                   >
                     <span aria-hidden>{GYM_WARMUP_ICON[w]}</span>
@@ -2634,6 +2656,16 @@ function ItemRowContent({
                   </button>
                 ))}
               </div>
+              {warmup === "annat" ? (
+                <Input
+                  label="Vad gjorde du?"
+                  value={warmupOther}
+                  onChange={(e) => setWarmupOther(e.target.value)}
+                  placeholder="t.ex. löpband eller stretch"
+                  maxLength={GYM_WARMUP_OTHER_MAX}
+                  disabled={pending}
+                />
+              ) : null}
               <Input
                 label="Kommentar"
                 value={gymNote}
@@ -2658,7 +2690,7 @@ function ItemRowContent({
 
           {item.kind === "gym" && item.done ? (
             <>
-              <p className={styles.actionsLabel}>Uppvärmning</p>
+              <p className={styles.actionsLabel}>Uppvärmning (valfritt)</p>
               <div className={styles.warmupRow}>
                 {GYM_WARMUPS.map((w) => (
                   <button
@@ -2671,7 +2703,7 @@ function ItemRowContent({
                       .filter(Boolean)
                       .join(" ")}
                     aria-pressed={warmup === w}
-                    onClick={() => setWarmup(w)}
+                    onClick={() => setWarmup((current) => (current === w ? null : w))}
                     disabled={pending}
                   >
                     <span aria-hidden>{GYM_WARMUP_ICON[w]}</span>
@@ -2679,6 +2711,16 @@ function ItemRowContent({
                   </button>
                 ))}
               </div>
+              {warmup === "annat" ? (
+                <Input
+                  label="Vad gjorde du?"
+                  value={warmupOther}
+                  onChange={(e) => setWarmupOther(e.target.value)}
+                  placeholder="t.ex. löpband eller stretch"
+                  maxLength={GYM_WARMUP_OTHER_MAX}
+                  disabled={pending}
+                />
+              ) : null}
               <Input
                 label="Kommentar"
                 value={gymNote}
@@ -2688,6 +2730,8 @@ function ItemRowContent({
                 disabled={pending}
               />
               {warmup !== item.warmup ||
+              gymWarmupOtherValue(warmup, warmupOther) !==
+                (item.session.placement.warmupOther ?? null) ||
               gymNote !== (item.session.placement.note ?? "") ? (
                 <Button
                   type="button"

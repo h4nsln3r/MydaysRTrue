@@ -8,7 +8,8 @@ export type GymWarmup =
   | "rodd"
   | "cykel"
   | "crosstrainer"
-  | "magmaskin";
+  | "magmaskin"
+  | "annat";
 
 export const GYM_WARMUPS: GymWarmup[] = [
   "skidor",
@@ -16,7 +17,10 @@ export const GYM_WARMUPS: GymWarmup[] = [
   "cykel",
   "crosstrainer",
   "magmaskin",
+  "annat",
 ];
+
+export const GYM_WARMUP_OTHER_MAX = 80;
 
 export const GYM_WARMUP_LABEL: Record<GymWarmup, string> = {
   skidor: "Skidor",
@@ -24,6 +28,7 @@ export const GYM_WARMUP_LABEL: Record<GymWarmup, string> = {
   cykel: "Cykel",
   crosstrainer: "Crosstrainer",
   magmaskin: "Magmaskin",
+  annat: "Annat",
 };
 
 export const GYM_WARMUP_ICON: Record<GymWarmup, string> = {
@@ -32,6 +37,7 @@ export const GYM_WARMUP_ICON: Record<GymWarmup, string> = {
   cykel: "🚴",
   crosstrainer: "🏃",
   magmaskin: "🎯",
+  annat: "✏️",
 };
 
 export interface GymSessionTemplate {
@@ -55,6 +61,8 @@ export interface GymPlacement {
   /** Order on the weekday in the unified week plan. */
   daySortOrder: number;
   warmup: GymWarmup | null;
+  /** Free text when warmup is "annat". */
+  warmupOther: string | null;
   doneAt: string | null;
   note: string | null;
 }
@@ -66,4 +74,40 @@ export interface GymSessionForWeek extends GymSessionTemplate {
 
 export function isGymWarmup(value: string): value is GymWarmup {
   return (GYM_WARMUPS as readonly string[]).includes(value);
+}
+
+export function gymWarmupOtherValue(
+  warmup: GymWarmup | null,
+  other: string | null | undefined,
+): string | null {
+  if (warmup !== "annat") return null;
+  const trimmed = other?.trim() ?? "";
+  return trimmed || null;
+}
+
+export function gymWarmupOtherError(
+  warmup: GymWarmup | null,
+  other: string | null | undefined,
+): string | null {
+  if (warmup !== "annat") return null;
+  const trimmed = other?.trim() ?? "";
+  if (!trimmed) return "Skriv vad du gjorde istället.";
+  if (trimmed.length > GYM_WARMUP_OTHER_MAX) {
+    return "Håll texten under 80 tecken.";
+  }
+  return null;
+}
+
+export function gymWarmupSummary(
+  warmup: GymWarmup | null,
+  other: string | null | undefined,
+): { icon: string; label: string } | null {
+  if (!warmup) return null;
+  if (warmup === "annat") {
+    return {
+      icon: GYM_WARMUP_ICON.annat,
+      label: other?.trim() || GYM_WARMUP_LABEL.annat,
+    };
+  }
+  return { icon: GYM_WARMUP_ICON[warmup], label: GYM_WARMUP_LABEL[warmup] };
 }

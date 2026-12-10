@@ -20,6 +20,9 @@ interface TemplateRow {
   default_weekday: number;
 }
 
+const PLACEMENT_COLUMNS =
+  "id, template_id, week_start, weekday, day_sort_order, warmup, warmup_other, done_at, note";
+
 interface PlacementRow {
   id: string;
   template_id: string;
@@ -27,6 +30,7 @@ interface PlacementRow {
   weekday: number | null;
   day_sort_order: number;
   warmup: GymWarmup | null;
+  warmup_other: string | null;
   done_at: string | null;
   note: string | null;
 }
@@ -52,6 +56,7 @@ function rowToPlacement(r: PlacementRow): GymPlacement {
     weekday: r.weekday as Weekday,
     daySortOrder: r.day_sort_order ?? 0,
     warmup: r.warmup,
+    warmupOther: r.warmup_other,
     doneAt: r.done_at,
     note: r.note,
   };
@@ -103,7 +108,7 @@ export async function getGymWeekSummary(
 
   const { data: placements } = await supabase
     .from("gym_week_placements")
-    .select("id, template_id, week_start, weekday, day_sort_order, warmup, done_at, note")
+    .select(PLACEMENT_COLUMNS)
     .eq("user_id", userId)
     .eq("week_start", weekStart);
 
@@ -138,9 +143,7 @@ export async function getGymWeekSummary(
         onConflict: "user_id,template_id,week_start",
         ignoreDuplicates: true,
       })
-      .select(
-        "id, template_id, week_start, weekday, day_sort_order, warmup, done_at, note",
-      );
+      .select(PLACEMENT_COLUMNS);
     for (const p of inserted ?? []) {
       placementByTemplate.set(p.template_id, p);
     }
@@ -150,9 +153,7 @@ export async function getGymWeekSummary(
     if (stillMissing) {
       const { data: again } = await supabase
         .from("gym_week_placements")
-        .select(
-          "id, template_id, week_start, weekday, day_sort_order, warmup, done_at, note",
-        )
+        .select(PLACEMENT_COLUMNS)
         .eq("user_id", userId)
         .eq("week_start", weekStart);
       for (const p of again ?? []) {

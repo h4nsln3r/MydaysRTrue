@@ -1132,7 +1132,8 @@ async function pausedOneOffsForLaterWeek(
     if (!task.single_week_start) return false;
     const list = byTask.get(task.id) ?? [];
     if (list.some((p) => p.done_at)) return false;
-    if (list.some((p) => p.weekday != null && !p.on_hold && !p.done_at)) return false;
+    // The pin week decides. A leftover weekday on a later week (often Monday)
+    // must not hide a task that is still paused and not on a day.
     return list.some(
       (p) =>
         p.week_start === task.single_week_start &&
@@ -1143,11 +1144,78 @@ async function pausedOneOffsForLaterWeek(
   });
 }
 
+/**
+ * A one-off created on a day in a later week's plan stays on that day.
+ * An earlier pause must not hide it.
+ */
+async function keepOneOffsOnChosenFutureDay(userId: string): Promise<void> {
+  const todayWeekStart = weekStartISO(parseLocalISO(todayLocalISO()));
+  const supabase = await createClient();
+  const { data: placements } = await supabase
+    .from("weekly_task_placements")
+    .select("task_id, week_start, weekday")
+    .eq("user_id", userId)
+    .gt("week_start", todayWeekStart)
+    .not("weekday", "is", null)
+    .eq("on_hold", false)
+    .is("done_at", null);
+  if (!placements?.length) return;
+
+  const dayByTask = new Map<string, string>();
+  for (const placement of placements) {
+    if (placement.weekday == null) continue;
+    const prev = dayByTask.get(placement.task_id);
+    if (!prev || placement.week_start > prev) {
+      dayByTask.set(placement.task_id, placement.week_start);
+    }
+  }
+
+  const { data: tasks } = await supabase
+    .from("weekly_tasks")
+    .select("id, single_week_start")
+    .eq("user_id", userId)
+    .in("id", [...dayByTask.keys()])
+    .is("archived_at", null)
+    .not("single_week_start", "is", null);
+  if (!tasks?.length) return;
+
+  const byWeek = new Map<string, string[]>();
+  const placedIds: string[] = [];
+  for (const task of tasks) {
+    const chosenWeek = dayByTask.get(task.id);
+    if (!chosenWeek) continue;
+    placedIds.push(task.id);
+    if (task.single_week_start === chosenWeek) continue;
+    const list = byWeek.get(chosenWeek) ?? [];
+    list.push(task.id);
+    byWeek.set(chosenWeek, list);
+  }
+
+  for (const [chosenWeek, taskIds] of byWeek) {
+    await supabase
+      .from("weekly_tasks")
+      .update({ single_week_start: chosenWeek })
+      .eq("user_id", userId)
+      .in("id", taskIds);
+  }
+
+  if (placedIds.length > 0) {
+    await supabase
+      .from("weekly_task_placements")
+      .update({ on_hold: false })
+      .eq("user_id", userId)
+      .in("task_id", placedIds)
+      .eq("on_hold", true)
+      .is("weekday", null);
+  }
+}
+
 export async function getWeekSummary(
   userId: string,
   weekStart: string,
 ): Promise<WeekSummary> {
   await repairMisplacedOneOffWeekPins(userId);
+  await keepOneOffsOnChosenFutureDay(userId);
   await carryOverIncompleteOneOffTasks(userId, weekStart);
   await pinCompletedOneOffsToTheirCompletionWeek(userId);
   await ensureRepeatableWeeklyTasks(userId);
@@ -1269,8 +1337,16 @@ export async function getWeekSummary(
   const forwardedHolds = await pausedOneOffsForLaterWeek(userId, weekStart);
   for (const row of forwardedHolds) {
     if (taskById.has(row.id)) continue;
+    const existing = placementsByTask.get(row.id) ?? [];
+    const chosenDay = existing.find(
+      (placement) => placement.weekday != null && !placement.onHold && !placement.doneAt,
+    );
     taskRows.push(row);
     taskById.set(row.id, row);
+    if (chosenDay) {
+      placementsByTask.set(row.id, [chosenDay]);
+      continue;
+    }
     placementsByTask.set(row.id, [forwardHoldPlacement(row.id, weekStart)]);
   }
 

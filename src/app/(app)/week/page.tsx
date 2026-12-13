@@ -100,6 +100,42 @@ export default async function WeekPage({ searchParams }: WeekPageProps) {
     view === "plan" ? maxPlanWeekStart(today) : nextWeekStart;
   const start = requested > maxWeek ? maxWeek : requested;
 
+  if (view === "plan") {
+    const [unifiedPlan, games, sports, quickAddSources, weeklyTasks] =
+      await Promise.all([
+        getUnifiedWeekPlan(user.id, start),
+        getUserGames(user.id),
+        getUserSports(user.id),
+        getDayQuickAddSources(user.id),
+        getWeekSummary(user.id, start),
+      ]);
+
+    return (
+      <main className={styles.main} key={start}>
+        <WeekNav
+          weekStart={start}
+          currentWeekStart={currentWeekStart}
+          view={view}
+          maxWeekStart={maxWeek}
+        />
+        <section className={styles.section} key={`plan-${start}`}>
+          <UnifiedWeekBoard
+            key={start}
+            weekStart={start}
+            plan={unifiedPlan}
+            weightEnabled={unifiedPlan.items.some((item) => item.kind === "weight")}
+            games={games}
+            sports={sports}
+            quickAddTasks={weeklyTasks.tasks
+              .filter((task) => isQuickAddWeeklyTask(task))
+              .map(toDayQuickAddTask)}
+            quickAddSources={quickAddSources}
+          />
+        </section>
+      </main>
+    );
+  }
+
   const [
     week,
     habitWeek,
@@ -110,16 +146,13 @@ export default async function WeekPage({ searchParams }: WeekPageProps) {
     sportWeek,
     bathingWeek,
     weightPlan,
-    unifiedPlan,
     mealsWeek,
     mealRestaurants,
     mediaWeek,
     weekProgressLayout,
     weekCompletions,
     workByDate,
-    games,
     sports,
-    quickAddSources,
     tripByDate,
     leavePeriods,
     liveMoments,
@@ -135,23 +168,18 @@ export default async function WeekPage({ searchParams }: WeekPageProps) {
     getSportWeekSummary(user.id, start),
     getBathingWeekSummary(user.id, start),
     getWeightWeekPlan(user.id, start),
-    getUnifiedWeekPlan(user.id, start),
     getWeekMealsSummary(user.id, start),
     getMealRestaurants(user.id),
     getWeekMediaSummary(user.id, start),
     getWeekProgressLayout(user.id, [...WEEK_PROGRESS_HABIT_KEYS]),
     getWeekCompletions(user.id, start),
     getWorkLogsForWeek(user.id, start),
-    getUserGames(user.id),
     getUserSports(user.id),
-    getDayQuickAddSources(user.id),
     getTripDaysInRange(user.id, start, addDaysISO(start, 6)),
     getLeavePeriodsInRange(user.id, start, addDaysISO(start, 6)),
     getAttendedLiveMoments(user.id, start, addDaysISO(start, 6)),
     getFoodMacrosInRange(user.id, start, addDaysISO(start, 6)),
-    view === "progress"
-      ? getPeriodStoryView(user.id, "week", start, today)
-      : Promise.resolve(null),
+    getPeriodStoryView(user.id, "week", start, today),
   ]);
 
   const journalWeek = await getWeekJournalSummary(user.id, {
@@ -244,60 +272,41 @@ export default async function WeekPage({ searchParams }: WeekPageProps) {
         maxWeekStart={maxWeek}
       />
 
-      {view === "progress" ? (
-        <>
-          <FoodMacroOverview
-            title="Mat den här veckan"
-            start={start}
-            end={weekEnd}
-            today={today}
-            points={foodMacros}
-            grain="day"
-          />
-          {periodStory ? <PeriodStory view={periodStory} /> : null}
-          <PeriodInsights model={weekInsights} />
-          <WeekReview model={weekReview} today={today} />
-          <WeekCompletionsList weekStart={start} completions={weekCompletions} />
-          <WeekMealsBoard summary={mealsWeek} savedRestaurants={mealRestaurants} />
-          <WeekProgressBoard
-          key={start}
-          week={week}
-          habitWeek={habitWeek}
-          mealsWeek={mealsWeek}
-          mediaWeek={mediaWeek}
-          gymSessions={gymWeek.sessions}
-          cardioSessions={cardioWeek.sessions}
-          sportSessions={sportWeek.sessions}
-          bathingSessions={bathingWeek.placedSessions}
-          tasks={weeklyTasks.tasks}
-          taskCategories={weeklyTasks.categories}
-          weightPlan={weightPlan}
-          journalWeek={journalWeek}
-          layout={weekProgressLayout}
-          workByDate={workByDate}
-          leavePeriods={leavePeriods}
-          savedRestaurants={mealRestaurants}
-          sports={sports}
-          monthlyTasks={monthlyTasksWithWeekCompletions(monthlyBillsWeek)}
-          monthlyCategories={monthlyBillsWeek.categories}
-        />
-        </>
-      ) : (
-        <section className={styles.section} key={`plan-${start}`}>
-          <UnifiedWeekBoard
-            key={start}
-            weekStart={start}
-            plan={unifiedPlan}
-            weightEnabled={weightPlan.enabled}
-            games={games}
-            sports={sports}
-            quickAddTasks={weeklyTasks.tasks
-              .filter((task) => isQuickAddWeeklyTask(task))
-              .map(toDayQuickAddTask)}
-            quickAddSources={quickAddSources}
-          />
-        </section>
-      )}
+      <FoodMacroOverview
+        title="Mat den här veckan"
+        start={start}
+        end={weekEnd}
+        today={today}
+        points={foodMacros}
+        grain="day"
+      />
+      {periodStory ? <PeriodStory view={periodStory} /> : null}
+      <PeriodInsights model={weekInsights} />
+      <WeekReview model={weekReview} today={today} />
+      <WeekCompletionsList weekStart={start} completions={weekCompletions} />
+      <WeekMealsBoard summary={mealsWeek} savedRestaurants={mealRestaurants} />
+      <WeekProgressBoard
+        key={start}
+        week={week}
+        habitWeek={habitWeek}
+        mealsWeek={mealsWeek}
+        mediaWeek={mediaWeek}
+        gymSessions={gymWeek.sessions}
+        cardioSessions={cardioWeek.sessions}
+        sportSessions={sportWeek.sessions}
+        bathingSessions={bathingWeek.placedSessions}
+        tasks={weeklyTasks.tasks}
+        taskCategories={weeklyTasks.categories}
+        weightPlan={weightPlan}
+        journalWeek={journalWeek}
+        layout={weekProgressLayout}
+        workByDate={workByDate}
+        leavePeriods={leavePeriods}
+        savedRestaurants={mealRestaurants}
+        sports={sports}
+        monthlyTasks={monthlyTasksWithWeekCompletions(monthlyBillsWeek)}
+        monthlyCategories={monthlyBillsWeek.categories}
+      />
     </main>
   );
 }

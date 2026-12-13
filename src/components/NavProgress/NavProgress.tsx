@@ -139,11 +139,7 @@ export function NavPendingProvider({ children }: { children: ReactNode }) {
   backgroundPendingRef.current = backgroundPending;
 
   useEffect(() => {
-    pendingCount.current = 0;
-    backgroundCount.current = 0;
     queuedHref.current = null;
-    setPendingState(false);
-    setBackgroundPendingState(false);
     setHoldingNav(false);
   }, [pathname]);
 

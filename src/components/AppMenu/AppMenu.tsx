@@ -1,6 +1,6 @@
 "use client";
 
-import Link, { useLinkStatus } from "next/link";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { signOutAction } from "@/app/(app)/actions";
@@ -114,10 +114,36 @@ export function AppMenu() {
     [closeMenu],
   );
 
+  const [navHold, setNavHold] = useState(false);
+  const { setPending } = useNavPending();
+  const searchKey = searchParams.toString();
+
   useEffect(() => {
-    for (const route of viewRoutes) router.prefetch(route.href);
-    for (const route of menuRoutes) router.prefetch(route.href);
-  }, [router]);
+    if (!navHold) return;
+    setPending(true);
+    return () => setPending(false);
+  }, [navHold, setPending]);
+
+  useEffect(() => {
+    setNavHold(false);
+  }, [pathname, searchKey]);
+
+  useEffect(() => {
+    if (!navHold) return;
+    const id = window.setTimeout(() => setNavHold(false), 90_000);
+    return () => window.clearTimeout(id);
+  }, [navHold]);
+
+  const startNav = useCallback(
+    (href: string) => {
+      closeMenu();
+      const current = searchKey ? `${pathname}?${searchKey}` : pathname;
+      if (current === href) return;
+      setNavHold(true);
+      router.push(href);
+    },
+    [closeMenu, pathname, router, searchKey],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -239,7 +265,7 @@ export function AppMenu() {
                         route.match(pathname) && route.view === currentView
                       }
                       closing={closing}
-                      onNavigate={closeMenu}
+                      onNavigate={startNav}
                     />
                   ))}
                 </div>
@@ -249,7 +275,7 @@ export function AppMenu() {
                     <MenuItem
                       key={route.href}
                       route={route}
-                      onNavigate={closeMenu}
+                      onNavigate={startNav}
                     />
                   ))}
                 </div>
@@ -278,18 +304,30 @@ function ViewItem({
   index: number;
   active: boolean;
   closing: boolean;
-  onNavigate: () => void;
+  onNavigate: (href: string) => void;
 }) {
   return (
     <Link
       href={route.href}
-      prefetch
+      prefetch={false}
       className={[styles.viewLink, closing ? styles.viewLinkClosing : ""]
         .filter(Boolean)
         .join(" ")}
       role="menuitem"
       aria-current={active ? "page" : undefined}
-      onClick={onNavigate}
+      onClick={(event) => {
+        if (
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          event.button !== 0
+        ) {
+          return;
+        }
+        event.preventDefault();
+        onNavigate(route.href);
+      }}
       style={{
         animationDelay: closing
           ? `${(viewRoutes.length - 1 - index) * 18}ms`
@@ -314,21 +352,9 @@ function ViewItemLabel({
   label: string;
   view: PeriodView;
 }) {
-  const { pending } = useLinkStatus();
-  const { setPending } = useNavPending();
-
-  useEffect(() => {
-    setPending(pending);
-    return () => setPending(false);
-  }, [pending, setPending]);
-
   return (
     <span
-      className={[
-        styles.viewItem,
-        active ? styles.viewItemActive : "",
-        pending ? styles.menuItemPending : "",
-      ]
+      className={[styles.viewItem, active ? styles.viewItemActive : ""]
         .filter(Boolean)
         .join(" ")}
     >
@@ -445,7 +471,7 @@ function MenuItem({
   onNavigate,
 }: {
   route: MenuRoute;
-  onNavigate: () => void;
+  onNavigate: (href: string) => void;
 }) {
   const pathname = usePathname();
   const active = route.isActive(pathname);
@@ -453,11 +479,23 @@ function MenuItem({
   return (
     <Link
       href={route.href}
-      prefetch
+      prefetch={false}
       className={styles.menuItemLink}
       role="menuitem"
       aria-current={active ? "page" : undefined}
-      onClick={onNavigate}
+      onClick={(event) => {
+        if (
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          event.button !== 0
+        ) {
+          return;
+        }
+        event.preventDefault();
+        onNavigate(route.href);
+      }}
     >
       <MenuItemLabel active={active} icon={route.icon} label={route.label} />
     </Link>
@@ -473,21 +511,9 @@ function MenuItemLabel({
   icon: ReactNode;
   label: string;
 }) {
-  const { pending } = useLinkStatus();
-  const { setPending } = useNavPending();
-
-  useEffect(() => {
-    setPending(pending);
-    return () => setPending(false);
-  }, [pending, setPending]);
-
   return (
     <span
-      className={[
-        styles.menuItem,
-        active ? styles.menuItemActive : "",
-        pending ? styles.menuItemPending : "",
-      ]
+      className={[styles.menuItem, active ? styles.menuItemActive : ""]
         .filter(Boolean)
         .join(" ")}
     >

@@ -1210,7 +1210,25 @@ async function keepOneOffsOnChosenFutureDay(userId: string): Promise<void> {
   }
 }
 
-export async function getWeekSummary(
+const weekSummaryInflight = new Map<string, Promise<WeekSummary>>();
+
+export function getWeekSummary(
+  userId: string,
+  weekStart: string,
+): Promise<WeekSummary> {
+  const key = `${userId}\0${weekStart}`;
+  const existing = weekSummaryInflight.get(key);
+  if (existing) return existing;
+  const promise = loadWeekSummary(userId, weekStart).finally(() => {
+    if (weekSummaryInflight.get(key) === promise) {
+      weekSummaryInflight.delete(key);
+    }
+  });
+  weekSummaryInflight.set(key, promise);
+  return promise;
+}
+
+async function loadWeekSummary(
   userId: string,
   weekStart: string,
 ): Promise<WeekSummary> {

@@ -184,8 +184,10 @@ function weekStartFromCreatedAt(createdAt: string): string {
 }
 
 /**
- * Fixes one-offs pinned to a *future* week (old carryOver bug when browsing
- * ahead). Must not undo carry-over onto the current week — otherwise a
+ * Old carry-over pinned an existing one-off onto a future week while browsing
+ * ahead. Pull those back to the week they were created. A one-off created for
+ * the week the user is viewing — including next week, and Sunday of this week —
+ * stays on that week. Must not undo carry-over onto the current week, or a
  * completed one-off vanishes from the day it was finished.
  */
 async function repairMisplacedOneOffWeekPins(userId: string): Promise<void> {
@@ -199,15 +201,60 @@ async function repairMisplacedOneOffWeekPins(userId: string): Promise<void> {
     .not("single_week_start", "is", null);
 
   const toRepair: { id: string; weekStart: string }[] = [];
+  const maybeStolen: { id: string; singleWeekStart: string }[] = [];
   for (const row of rows ?? []) {
     if (!row.single_week_start) continue;
-    if (row.single_week_start <= todayWeekStart) continue;
     const createdWeek = weekStartFromCreatedAt(row.created_at);
-    toRepair.push({
-      id: row.id,
-      weekStart: createdWeek < todayWeekStart ? createdWeek : todayWeekStart,
-    });
+    if (createdWeek >= todayWeekStart) {
+      // Created while viewing this week or a later one. A future pin is intentional.
+      // If an older repair already dragged it onto this week, put it back when the
+      // original placement on that later week is still there.
+      if (row.single_week_start <= todayWeekStart) {
+        maybeStolen.push({
+          id: row.id,
+          singleWeekStart: row.single_week_start,
+        });
+      }
+      continue;
+    }
+    if (row.single_week_start <= todayWeekStart) continue;
+    toRepair.push({ id: row.id, weekStart: createdWeek });
   }
+
+  if (maybeStolen.length > 0) {
+    const { data: placements } = await supabase
+      .from("weekly_task_placements")
+      .select("task_id, week_start, done_at")
+      .eq("user_id", userId)
+      .in(
+        "task_id",
+        maybeStolen.map((task) => task.id),
+      );
+
+    const byTask = new Map<
+      string,
+      { week_start: string; done_at: string | null }[]
+    >();
+    for (const placement of placements ?? []) {
+      const list = byTask.get(placement.task_id) ?? [];
+      list.push(placement);
+      byTask.set(placement.task_id, list);
+    }
+
+    for (const task of maybeStolen) {
+      const list = byTask.get(task.id) ?? [];
+      const pinned = list.filter((p) => p.week_start === task.singleWeekStart);
+      if (pinned.some((p) => p.done_at)) continue;
+      const futureWeeks = list
+        .map((p) => p.week_start)
+        .filter((week) => week > todayWeekStart)
+        .sort();
+      const futureWeek = futureWeeks[futureWeeks.length - 1];
+      if (!futureWeek) continue;
+      toRepair.push({ id: task.id, weekStart: futureWeek });
+    }
+  }
+
   if (toRepair.length === 0) return;
 
   const byWeek = new Map<string, string[]>();
@@ -1004,6 +1051,98 @@ async function ensureGameWeeklyTask(userId: string): Promise<void> {
   });
 }
 
+/** On-hold one-off with no weekday, shown on later weeks without re-pinning it. */
+function forwardHoldPlacement(taskId: string, weekStart: string): WeeklyPlacement {
+  return {
+    id: `forward-hold:${taskId}`,
+    taskId,
+    weekStart,
+    weekday: null,
+    daySortOrder: 0,
+    doneAt: null,
+    planNote: null,
+    note: null,
+    shopLocation: null,
+    shopAmount: null,
+    shopAmountExpr: null,
+    spendKind: null,
+    laundryLoads: null,
+    laundryBookedFromId: null,
+    musicActivity: null,
+    planTodo: null,
+    band: null,
+    musicLogKind: null,
+    gigId: null,
+    liveEventId: null,
+    onHold: true,
+    codingProjectId: null,
+    codingProjectTitle: null,
+    callPerson: null,
+    callOtherName: null,
+    callMet: false,
+    codingActivity: null,
+    gameId: null,
+    gameTitle: null,
+    gameKind: null,
+    gameIcon: null,
+  };
+}
+
+/**
+ * Paused one-offs that are not on a day stay pinned to their week, but also
+ * show in every later week so they can be planned ahead.
+ */
+async function pausedOneOffsForLaterWeek(
+  userId: string,
+  weekStart: string,
+): Promise<WeeklyTaskRow[]> {
+  const todayWeekStart = weekStartISO(parseLocalISO(todayLocalISO()));
+  if (weekStart <= todayWeekStart) return [];
+
+  const supabase = await createClient();
+  const { data: candidates } = await supabase
+    .from("weekly_tasks")
+    .select(WEEKLY_TASK_SELECT)
+    .eq("user_id", userId)
+    .is("archived_at", null)
+    .not("single_week_start", "is", null)
+    .lt("single_week_start", weekStart);
+  if (!candidates?.length) return [];
+
+  const { data: placements } = await supabase
+    .from("weekly_task_placements")
+    .select("task_id, week_start, weekday, on_hold, done_at")
+    .eq("user_id", userId)
+    .in(
+      "task_id",
+      candidates.map((task) => task.id),
+    );
+
+  const byTask = new Map<
+    string,
+    { week_start: string; weekday: number | null; on_hold: boolean; done_at: string | null }[]
+  >();
+  for (const placement of placements ?? []) {
+    const list = byTask.get(placement.task_id) ?? [];
+    list.push(placement);
+    byTask.set(placement.task_id, list);
+  }
+
+  return candidates.filter((task) => {
+    if (!task.single_week_start) return false;
+    const list = byTask.get(task.id) ?? [];
+    if (list.some((p) => p.done_at)) return false;
+    if (list.some((p) => p.weekday != null && !p.on_hold && !p.done_at)) return false;
+    return list.some(
+      (p) =>
+        p.week_start === task.single_week_start &&
+        p.on_hold &&
+        p.weekday == null &&
+        !p.done_at,
+    );
+  });
+}
+
 export async function getWeekSummary(
   userId: string,
   weekStart: string,
@@ -1125,6 +1264,14 @@ export async function getWeekSummary(
     const list = placementsByTask.get(row.task_id) ?? [];
     list.push(rowToPlacement(row, placementExtras));
     placementsByTask.set(row.task_id, list);
+  }
+
+  const forwardedHolds = await pausedOneOffsForLaterWeek(userId, weekStart);
+  for (const row of forwardedHolds) {
+    if (taskById.has(row.id)) continue;
+    taskRows.push(row);
+    taskById.set(row.id, row);
+    placementsByTask.set(row.id, [forwardHoldPlacement(row.id, weekStart)]);
   }
 
   // Non-repeatable tasks should have at most one placement per week. After the

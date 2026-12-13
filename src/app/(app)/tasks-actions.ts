@@ -153,6 +153,42 @@ function isMonday(localDate: string): boolean {
   return dt.getDay() === 1; // 1 = Monday
 }
 
+/**
+ * A paused one-off can be planned from a later week. Putting it on a day, or
+ * back in that week's backlog, pins it there and clears the earlier pause.
+ */
+async function adoptOneOffWeek(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  taskId: string,
+  weekStart: string,
+): Promise<void> {
+  const { data: task } = await supabase
+    .from("weekly_tasks")
+    .select("single_week_start")
+    .eq("id", taskId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!task?.single_week_start) return;
+
+  if (task.single_week_start !== weekStart) {
+    await supabase
+      .from("weekly_tasks")
+      .update({ single_week_start: weekStart })
+      .eq("id", taskId)
+      .eq("user_id", userId)
+      .not("single_week_start", "is", null);
+  }
+
+  await supabase
+    .from("weekly_task_placements")
+    .update({ on_hold: false })
+    .eq("user_id", userId)
+    .eq("task_id", taskId)
+    .eq("on_hold", true)
+    .neq("week_start", weekStart);
+}
+
 /** Keep a finished one-off on the week it was completed, not the week it was created. */
 async function keepOneOffOnCompletionWeek(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -967,6 +1003,8 @@ export async function placeWeeklyTaskAction(input: {
     if (error) return { ok: false, error: error.message };
   }
 
+  await adoptOneOffWeek(supabase, user.id, input.taskId, input.weekStart);
+
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -1298,6 +1336,18 @@ export async function setWeeklyTaskOnHoldAction(input: {
       .eq("task_id", input.taskId)
       .eq("week_start", input.weekStart);
     if (error) return { ok: false, error: error.message };
+    await adoptOneOffWeek(supabase, user.id, input.taskId, input.weekStart);
+  } else if (task.single_week_start) {
+    const { error } = await supabase.from("weekly_task_placements").insert({
+      user_id: user.id,
+      task_id: input.taskId,
+      week_start: input.weekStart,
+      weekday: null,
+      day_sort_order: 0,
+      on_hold: false,
+    });
+    if (error) return { ok: false, error: error.message };
+    await adoptOneOffWeek(supabase, user.id, input.taskId, input.weekStart);
   }
 
   revalidatePath("/", "layout");

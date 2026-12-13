@@ -964,7 +964,9 @@ export function UnifiedWeekBoard({
           <header className={styles.onHoldHeader}>
             <div>
               <h3 className={styles.onHoldTitle}>På paus</h3>
-              <p className={styles.onHoldSub}>Uppgifter som väntar den här veckan</p>
+              <p className={styles.onHoldSub}>
+                Pausade engångsuppgifter, även i veckor framåt
+              </p>
             </div>
             <span className={styles.dayCount}>{onHoldTasks.length}</span>
           </header>

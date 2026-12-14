@@ -142,11 +142,11 @@ interface WeeklyTaskRow {
   accent: string;
   sort_order: number;
   default_weekday: number | null;
-  completion_kind: string;
+  completion_kind: WeeklyTaskCompletionKind;
   single_week_start: string | null;
   enabled: boolean;
-  is_repeatable?: boolean | null;
-  weekly_goal?: number | null;
+  is_repeatable: boolean;
+  weekly_goal: number;
 }
 
 function rowToWeekly(r: WeeklyTaskRow): WeeklyTask {

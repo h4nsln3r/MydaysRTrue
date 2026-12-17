@@ -378,6 +378,9 @@ export function monthlyTaskVisibleOnLocalDate(
   if (task.singleMonthStart && task.singleMonthStart !== monthStart) {
     return false;
   }
+  // Explicitly taken off the calendar. A completion logged the same day
+  // must not put the row back on the day view.
+  if (completion?.isUnscheduled) return false;
 
   const schedule = resolveMonthlyTaskSchedule(
     task,

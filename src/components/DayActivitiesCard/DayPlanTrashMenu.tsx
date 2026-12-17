@@ -27,7 +27,7 @@ export function DayPlanTrashMenu({
         className={[styles.dayTrash, open ? styles.dayTrashOpen : ""]
           .filter(Boolean)
           .join(" ")}
-        aria-label="Flytta eller ta bort från veckan"
+        aria-label="Flytta eller ta bort från dagen"
         aria-expanded={open}
         disabled={pending}
         onClick={() => setOpen((value) => !value)}
@@ -70,7 +70,7 @@ export function DayPlanTrashMenu({
               onRemove();
             }}
           >
-            Ta bort från veckan
+            Ta bort från dagen
           </button>
         </div>
       ) : null}

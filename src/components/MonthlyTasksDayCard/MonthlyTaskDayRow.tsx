@@ -87,9 +87,7 @@ export function MonthlyTaskDayRow({
   const category = task.categoryId
     ? categories.find((c) => c.id === task.categoryId) ?? null
     : null;
-  const needsExpand = !isFinance;
   const monthHref = `/month?m=${monthStart.slice(0, 7)}&view=plan`;
-  const ekonomiHref = monthPlanEkonomiHref(monthStart);
   const [, startTransition] = useTransition();
 
   const savedNote =
@@ -147,11 +145,6 @@ export function MonthlyTaskDayRow({
     });
   };
 
-  const openEkonomi = () => {
-    if (planningMode) return;
-    router.push(ekonomiHref);
-  };
-
   const repeatable =
     task.completion?.isInstance === true || isMonthlyTaskRepeatable(task);
 
@@ -206,7 +199,7 @@ export function MonthlyTaskDayRow({
 
   const toggleSimple = () => {
     if (isFinance) {
-      openEkonomi();
+      onToggleExpand();
       return;
     }
     if (task.completionKind === "amount") {
@@ -357,14 +350,8 @@ export function MonthlyTaskDayRow({
       <button
         type="button"
         className={styles.taskBody}
-        onClick={
-          planningMode
-            ? undefined
-            : isFinance
-              ? openEkonomi
-              : onToggleExpand
-        }
-        aria-expanded={planningMode || isFinance ? undefined : expanded}
+        onClick={planningMode ? undefined : onToggleExpand}
+        aria-expanded={planningMode ? undefined : expanded}
         disabled={pending || planningMode}
       >
         <span className={styles.taskMeta}>
@@ -393,7 +380,7 @@ export function MonthlyTaskDayRow({
             <span className={styles.planHint}>Öppna ekonomitabellen</span>
           ) : null}
         </span>
-        {!planningMode && needsExpand ? (
+        {!planningMode ? (
           <span
             className={[styles.chevron, expanded ? styles.chevronUp : ""]
               .filter(Boolean)
@@ -413,6 +400,14 @@ export function MonthlyTaskDayRow({
             onMove={moveToWeekday}
             onRemove={removeFromWeek}
           />
+          <button
+            type="button"
+            className={styles.removeWeekBtn}
+            onClick={removeFromWeek}
+            disabled={pending}
+          >
+            Ta bort från dagen
+          </button>
           {isBill ? (
             <>
               <Input
@@ -454,8 +449,8 @@ export function MonthlyTaskDayRow({
               <p className={styles.planHint}>
                 Fyll i ekonomitabellen i månadsvyn.
               </p>
-              <Link href={monthHref} className={styles.weekLink}>
-                Öppna månadsplan →
+              <Link href={monthPlanEkonomiHref(monthStart)} className={styles.weekLink}>
+                Öppna ekonomitabellen →
               </Link>
               {done && detail ? (
                 <p className={styles.taskDetail}>{detail}</p>

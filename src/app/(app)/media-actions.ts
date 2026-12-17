@@ -8,9 +8,11 @@ import {
   MEDIA_SEASON_MAX,
   MEDIA_SEASON_MIN,
   isMediaCompleted,
+  isMediaListenVia,
   isMediaOtherKind,
   yearFromLocalISO,
   type MediaKind,
+  type MediaListenVia,
   type MediaOtherKind,
 } from "@/lib/media";
 
@@ -600,6 +602,7 @@ export async function saveMediaOtherLogAction(input: {
   kind: MediaOtherKind;
   otherLabel?: string;
   note: string;
+  listenVia?: MediaListenVia;
 }): Promise<ActionResult> {
   if (!ISO_DATE_RE.test(input.localDate)) {
     return { ok: false, error: "Ogiltigt datum." };
@@ -609,7 +612,15 @@ export async function saveMediaOtherLogAction(input: {
   }
 
   const note = input.note.trim();
-  if (!note) return { ok: false, error: "Skriv vad du läste eller tittade på." };
+  if (!note) {
+    return {
+      ok: false,
+      error:
+        input.kind === "music"
+          ? "Skriv vad du lyssnade på."
+          : "Skriv vad du läste eller tittade på.",
+    };
+  }
   if (note.length > MEDIA_NOTE_MAX) {
     return { ok: false, error: "Håll kommentaren under 280 tecken." };
   }
@@ -623,24 +634,82 @@ export async function saveMediaOtherLogAction(input: {
     }
   }
 
+  let listenVia: MediaListenVia | null = null;
+  if (input.kind === "music") {
+    if (!input.listenVia || !isMediaListenVia(input.listenVia)) {
+      return {
+        ok: false,
+        error: "Välj om du lyssnade, såg det på TV eller var där live.",
+      };
+    }
+    listenVia = input.listenVia;
+  }
+
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Inte inloggad." };
 
+  let liveEventId: string | null = null;
+  if (listenVia === "live") {
+    const year = yearFromLocalISO(input.localDate);
+    const { data: last } = await supabase
+      .from("live_events")
+      .select("sort_order")
+      .eq("user_id", user.id)
+      .eq("year", year)
+      .is("archived_at", null)
+      .order("sort_order", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const { data: created, error: liveError } = await supabase
+      .from("live_events")
+      .insert({
+        user_id: user.id,
+        year,
+        kind: "concert",
+        title: note.slice(0, 120),
+        event_date: input.localDate,
+        attended_at: new Date().toISOString(),
+        sort_order: (last?.sort_order ?? -1) + 1,
+      })
+      .select("id")
+      .single();
+    if (liveError || !created) {
+      return {
+        ok: false,
+        error: liveError?.message ?? "Kunde inte lägga in konserten i Live.",
+      };
+    }
+    liveEventId = created.id;
+  }
+
   const { error } = await supabase.from("media_other_logs").insert({
     user_id: user.id,
     local_date: input.localDate,
     kind: input.kind,
     other_label: otherLabel,
+    listen_via: listenVia,
+    live_event_id: liveEventId,
     note,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    if (liveEventId) {
+      await supabase
+        .from("live_events")
+        .delete()
+        .eq("id", liveEventId)
+        .eq("user_id", user.id);
+    }
+    return { ok: false, error: error.message };
+  }
 
   revalidatePath("/", "layout");
   revalidatePath("/week", "page");
   revalidatePath("/month", "page");
+  revalidatePath("/year", "page");
   return { ok: true };
 }
 
@@ -653,15 +722,32 @@ export async function clearMediaOtherLogAction(id: string): Promise<ActionResult
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Inte inloggad." };
 
-  const { error } = await supabase
+  const { data: existing } = await supabase
     .from("media_other_logs")
-    .delete()
+    .select("live_event_id")
     .eq("id", id)
-    .eq("user_id", user.id);
-  if (error) return { ok: false, error: error.message };
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (existing?.live_event_id) {
+    const { error } = await supabase
+      .from("live_events")
+      .delete()
+      .eq("id", existing.live_event_id)
+      .eq("user_id", user.id);
+    if (error) return { ok: false, error: error.message };
+  } else {
+    const { error } = await supabase
+      .from("media_other_logs")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", user.id);
+    if (error) return { ok: false, error: error.message };
+  }
 
   revalidatePath("/", "layout");
   revalidatePath("/week", "page");
   revalidatePath("/month", "page");
+  revalidatePath("/year", "page");
   return { ok: true };
 }

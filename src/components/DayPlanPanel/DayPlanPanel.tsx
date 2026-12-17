@@ -53,7 +53,7 @@ const KIND_HINT: Partial<Record<HabitKind, string>> = {
   intake: "Frukt, kreatin, vitaminer, shake",
   steps: "Antal steg per dag",
   activity_hours: "Aktiva timmar per dag",
-  media: "Läsa & titta — loggas i Dagens plan",
+  media: "Läsa, titta & lyssna — loggas i Dagens plan",
   live: "Live — planera i årsvyn, loggas i Dagens plan",
   mobile_games: "Chess, Duolingo, Pokemon GO",
   mood: "Välj hur dagen kändes — en emoji per dag",

@@ -234,7 +234,7 @@ export default async function YearPage({ searchParams }: YearPageProps) {
 
       <section className={styles.section}>
         <header className={styles.sectionHeader}>
-          <h2 className={styles.h2}>Läsa & titta</h2>
+          <h2 className={styles.h2}>Läsa, titta & lyssna</h2>
           <span className={styles.muted}>böcker · serier · filmer</span>
         </header>
 

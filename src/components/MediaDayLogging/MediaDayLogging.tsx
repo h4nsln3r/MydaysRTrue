@@ -16,6 +16,8 @@ import { MediaItemReview } from "@/components/MediaItemReview/MediaItemReview";
 import {
   MEDIA_KIND_ICON,
   MEDIA_KIND_LABEL,
+  MEDIA_LISTEN_VIA_LABEL,
+  MEDIA_LISTEN_VIAS,
   MEDIA_OTHER_KIND_ICON,
   MEDIA_OTHER_KIND_LABEL,
   MEDIA_OTHER_KINDS,
@@ -34,6 +36,7 @@ import {
   type DailyMediaContext,
   type MediaItem,
   type MediaKind,
+  type MediaListenVia,
   type MediaOtherKind,
 } from "@/lib/media";
 import styles from "./MediaDayLogging.module.scss";
@@ -90,6 +93,7 @@ export function MediaDayLogging({
   const [position, setPosition] = useState("");
   const [didConsume, setDidConsume] = useState(false);
   const [otherKind, setOtherKind] = useState<MediaOtherKind>("book");
+  const [listenVia, setListenVia] = useState<MediaListenVia>("listened");
   const [otherLabel, setOtherLabel] = useState("");
   const [otherNote, setOtherNote] = useState("");
 
@@ -309,7 +313,11 @@ export function MediaDayLogging({
   const saveOther = () => {
     const note = otherNote.trim();
     if (!note) {
-      reportError("Skriv vad du läste eller tittade på.");
+      reportError(
+        otherKind === "music"
+          ? "Skriv vad du lyssnade på."
+          : "Skriv vad du läste eller tittade på.",
+      );
       return;
     }
     if (otherKind === "other" && !otherLabel.trim()) {
@@ -324,6 +332,7 @@ export function MediaDayLogging({
         localDate: date,
         kind: otherKind,
         otherLabel: otherKind === "other" ? otherLabel : undefined,
+        listenVia: otherKind === "music" ? listenVia : undefined,
         note,
       });
       if (!res.ok) {
@@ -821,11 +830,42 @@ export function MediaDayLogging({
                   disabled={pending}
                 />
               ) : null}
+              {otherKind === "music" ? (
+                <label className={styles.fieldLabel}>
+                  <span>Hur?</span>
+                  <select
+                    className={styles.select}
+                    value={listenVia}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      if (MEDIA_LISTEN_VIAS.some((via) => via === next)) {
+                        setListenVia(next as MediaListenVia);
+                      }
+                    }}
+                    disabled={pending}
+                  >
+                    {MEDIA_LISTEN_VIAS.map((via) => (
+                      <option key={via} value={via}>
+                        {MEDIA_LISTEN_VIA_LABEL[via]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              {otherKind === "music" && listenVia === "live" ? (
+                <p className={styles.completeHint}>
+                  Läggs också in som konsert i Live.
+                </p>
+              ) : null}
               <Input
-                label="Kommentar"
+                label={otherKind === "music" ? "Vad lyssnade du på?" : "Kommentar"}
                 value={otherNote}
                 onChange={(e) => setOtherNote(e.target.value)}
-                placeholder="Vad läste eller tittade du på?"
+                placeholder={
+                  otherKind === "music"
+                    ? "t.ex. Radiohead på Globen"
+                    : "Vad läste eller tittade du på?"
+                }
                 maxLength={280}
                 disabled={pending}
               />

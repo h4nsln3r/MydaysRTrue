@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { ProgressPlanTabs } from "@/components/ProgressPlanTabs/ProgressPlanTabs";
 import { addDaysISO, formatDayShort } from "@/lib/date";
 import type { PeriodView } from "@/lib/period-view";
+import { DayNavLink } from "./DayNavLink";
 import styles from "./DayNav.module.scss";
 
 export function dayPageHref(
@@ -30,13 +30,13 @@ export function DayNav({ date, today, view, kicker, heading }: Props) {
       {heading ? <h2 className={styles.heading}>{heading}</h2> : null}
       {kicker ? <p className={styles.kicker}>{kicker}</p> : null}
       <nav className={styles.nav} aria-label="Dag för dag">
-        <Link
+        <DayNavLink
           href={dayPageHref(prevDay, today, view)}
-          className={styles.navBtn}
-          aria-label={`Föregående dag, ${formatDayShort(prevDay)}`}
+          label={`Föregående dag, ${formatDayShort(prevDay)}`}
+          direction="prev"
         >
           ‹
-        </Link>
+        </DayNavLink>
         <div className={styles.titleCell}>
           <ProgressPlanTabs
             view={view}
@@ -44,13 +44,13 @@ export function DayNav({ date, today, view, kicker, heading }: Props) {
             planHref={dayPageHref(date, today, "plan")}
           />
         </div>
-        <Link
+        <DayNavLink
           href={dayPageHref(nextDay, today, view)}
-          className={styles.navBtn}
-          aria-label={`Nästa dag, ${formatDayShort(nextDay)}`}
+          label={`Nästa dag, ${formatDayShort(nextDay)}`}
+          direction="next"
         >
           ›
-        </Link>
+        </DayNavLink>
       </nav>
     </div>
   );

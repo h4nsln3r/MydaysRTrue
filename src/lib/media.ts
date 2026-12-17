@@ -10,13 +10,14 @@ export const MEDIA_KIND_LABEL: Record<MediaKind, string> = {
   movie: "Film",
 };
 
-/** One-off log on Läsa & titta. Not stored in the yearly library. */
+/** One-off log on Läsa, titta & lyssna. Not stored in the yearly library. */
 export const MEDIA_OTHER_KINDS = [
   "book",
   "movie",
   "series",
   "magazine",
   "podcast",
+  "music",
   "article",
   "sport",
   "other",
@@ -27,12 +28,28 @@ export type MediaOtherKind = (typeof MEDIA_OTHER_KINDS)[number];
 /** Sentinel value in the title picker. */
 export const MEDIA_OTHER_SELECT_ID = "__other__";
 
+/** How a one-off music log was heard. Live also becomes a concert. */
+export const MEDIA_LISTEN_VIAS = ["listened", "tv", "live"] as const;
+
+export type MediaListenVia = (typeof MEDIA_LISTEN_VIAS)[number];
+
+export const MEDIA_LISTEN_VIA_LABEL: Record<MediaListenVia, string> = {
+  listened: "Lyssnat",
+  tv: "På TV",
+  live: "Live",
+};
+
+export function isMediaListenVia(value: string): value is MediaListenVia {
+  return (MEDIA_LISTEN_VIAS as readonly string[]).includes(value);
+}
+
 export const MEDIA_OTHER_KIND_LABEL: Record<MediaOtherKind, string> = {
   book: "Bok",
   movie: "Film",
   series: "Serie",
   magazine: "Tidning",
   podcast: "Podcast",
+  music: "Musik",
   article: "Artikel",
   sport: "Sport",
   other: "Annat",
@@ -44,6 +61,7 @@ export const MEDIA_OTHER_KIND_ICON: Record<MediaOtherKind, string> = {
   series: "📺",
   magazine: "📰",
   podcast: "🎧",
+  music: "🎵",
   article: "📄",
   sport: "⚽",
   other: "✨",
@@ -102,10 +120,12 @@ export interface MediaOtherLog {
   kind: MediaOtherKind;
   /** Set when kind is "other". */
   otherLabel: string | null;
+  /** Set when kind is "music". */
+  listenVia: MediaListenVia | null;
   note: string;
 }
 
-/** An attended cinema live event. Counts as Läsa & titta for that day. */
+/** An attended cinema live event. Counts as Läsa, titta & lyssna for that day. */
 export interface CinemaMediaVisit {
   id: string;
   title: string;
@@ -124,7 +144,7 @@ export interface DailyMediaContext {
   loggedToday: MediaDayLogEntry[];
   /** One-off logs for this day (Övrigt). */
   otherLogs: MediaOtherLog[];
-  /** Attended bio visits this day. They count as Läsa & titta. */
+  /** Attended bio visits this day. They count as Läsa, titta & lyssna. */
   cinemaVisits: CinemaMediaVisit[];
   /** True when every title for the year is finished. */
   allCompleted: boolean;
@@ -142,6 +162,7 @@ export interface MonthMediaOtherEntry {
   localDate: string;
   kind: MediaOtherKind;
   otherLabel: string | null;
+  listenVia: MediaListenVia | null;
   note: string;
 }
 
@@ -257,13 +278,17 @@ export function isMediaDayLogDone(log: MediaDayLog): boolean {
 }
 
 export function mediaOtherKindLabel(
-  log: Pick<MediaOtherLog, "kind" | "otherLabel">,
+  log: Pick<MediaOtherLog, "kind" | "otherLabel" | "listenVia">,
 ): string {
   if (log.kind === "other") {
     const label = log.otherLabel?.trim();
     return label || MEDIA_OTHER_KIND_LABEL.other;
   }
-  return MEDIA_OTHER_KIND_LABEL[log.kind];
+  const base = MEDIA_OTHER_KIND_LABEL[log.kind];
+  if (log.kind === "music" && log.listenVia) {
+    return `${base} · ${MEDIA_LISTEN_VIA_LABEL[log.listenVia]}`;
+  }
+  return base;
 }
 
 export function mediaOtherLogDetail(log: MediaOtherLog): string {

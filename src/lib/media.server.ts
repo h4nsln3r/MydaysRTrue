@@ -4,6 +4,7 @@ import { addDaysISO, todayLocalISO } from "@/lib/date";
 import {
   isMediaCompleted,
   isMediaDayLogDone,
+  isMediaListenVia,
   isMediaOtherKind,
   mediaDaySummary,
   yearFromLocalISO,
@@ -47,8 +48,12 @@ interface OtherLogRow {
   local_date: string;
   kind: string;
   other_label: string | null;
+  listen_via: string | null;
   note: string;
 }
+
+const OTHER_LOG_SELECT =
+  "id, local_date, kind, other_label, listen_via, note" as const;
 
 function toOtherLog(row: OtherLogRow): MediaOtherLog | null {
   if (!isMediaOtherKind(row.kind)) return null;
@@ -56,6 +61,8 @@ function toOtherLog(row: OtherLogRow): MediaOtherLog | null {
     id: row.id,
     kind: row.kind,
     otherLabel: row.other_label,
+    listenVia:
+      row.listen_via && isMediaListenVia(row.listen_via) ? row.listen_via : null,
     note: row.note,
   };
 }
@@ -196,7 +203,7 @@ export async function getDailyMedia(
       .eq("local_date", localDate),
     supabase
       .from("media_other_logs")
-      .select("id, local_date, kind, other_label, note")
+      .select(OTHER_LOG_SELECT)
       .eq("user_id", userId)
       .eq("local_date", localDate)
       .order("created_at", { ascending: true }),
@@ -292,7 +299,7 @@ export async function getMediaContextsInRange(
       .lte("local_date", endISO),
     supabase
       .from("media_other_logs")
-      .select("id, local_date, kind, other_label, note")
+      .select(OTHER_LOG_SELECT)
       .eq("user_id", userId)
       .gte("local_date", startISO)
       .lte("local_date", endISO)
@@ -408,7 +415,7 @@ export async function getMonthMedia(
       .order("local_date", { ascending: true }),
     supabase
       .from("media_other_logs")
-      .select("id, local_date, kind, other_label, note")
+      .select(OTHER_LOG_SELECT)
       .eq("user_id", userId)
       .gte("local_date", monthStart)
       .lte("local_date", monthEnd)
@@ -425,6 +432,7 @@ export async function getMonthMedia(
       localDate: row.local_date,
       kind: log.kind,
       otherLabel: log.otherLabel,
+      listenVia: log.listenVia,
       note: log.note,
     });
   }

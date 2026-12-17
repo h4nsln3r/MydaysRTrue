@@ -16,7 +16,7 @@ import {
 export type CompletionDomain = "media" | "gig" | "coding";
 
 export const COMPLETION_DOMAIN_LABEL: Record<CompletionDomain, string> = {
-  media: "Läsa & titta",
+  media: "Läsa, titta & lyssna",
   gig: "Spelning",
   coding: "Kodning",
 };

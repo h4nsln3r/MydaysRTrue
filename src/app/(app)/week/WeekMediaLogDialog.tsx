@@ -45,7 +45,7 @@ export function WeekMediaLogDialog({ date, context, onClose }: Props) {
       >
         <header className={styles.header}>
           <div className={styles.headerText}>
-            <p className={styles.kicker}>Läsa &amp; titta</p>
+            <p className={styles.kicker}>Läsa, titta &amp; lyssna</p>
             <h2 id="week-media-modal-title" className={styles.title}>
               {title}
             </h2>

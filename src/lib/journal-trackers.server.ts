@@ -16,6 +16,7 @@ import {
 } from "@/lib/intake";
 import {
   MEDIA_KIND_LABEL,
+  isMediaListenVia,
   isMediaOtherKind,
   mediaDisplayTitle,
   mediaOtherKindLabel,
@@ -227,7 +228,7 @@ export async function getJournalTrackersForWeek(
       .lte("local_date", weekEnd),
     supabase
       .from("media_other_logs")
-      .select("id, local_date, kind, other_label, note, updated_at")
+      .select("id, local_date, kind, other_label, listen_via, note, updated_at")
       .eq("user_id", userId)
       .gte("local_date", weekStart)
       .lte("local_date", weekEnd),
@@ -435,6 +436,10 @@ export async function getJournalTrackersForWeek(
     const kindLabel = mediaOtherKindLabel({
       kind: row.kind,
       otherLabel: row.other_label,
+      listenVia:
+        row.listen_via && isMediaListenVia(row.listen_via)
+          ? row.listen_via
+          : null,
     });
     day.media.push({
       entryId: `media-other-${row.id}`,

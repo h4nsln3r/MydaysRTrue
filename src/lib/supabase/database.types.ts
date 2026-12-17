@@ -698,8 +698,11 @@ export interface Database {
             | "podcast"
             | "article"
             | "sport"
+            | "music"
             | "other";
           other_label: string | null;
+          listen_via: "listened" | "tv" | "live" | null;
+          live_event_id: string | null;
           note: string;
           created_at: string;
           updated_at: string;
@@ -716,8 +719,11 @@ export interface Database {
             | "podcast"
             | "article"
             | "sport"
+            | "music"
             | "other";
           other_label?: string | null;
+          listen_via?: "listened" | "tv" | "live" | null;
+          live_event_id?: string | null;
           note: string;
           created_at?: string;
           updated_at?: string;
@@ -734,8 +740,11 @@ export interface Database {
             | "podcast"
             | "article"
             | "sport"
+            | "music"
             | "other";
           other_label?: string | null;
+          listen_via?: "listened" | "tv" | "live" | null;
+          live_event_id?: string | null;
           note?: string;
           created_at?: string;
           updated_at?: string;

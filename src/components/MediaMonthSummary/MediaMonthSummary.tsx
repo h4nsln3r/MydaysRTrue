@@ -23,7 +23,7 @@ export function MediaMonthSummary({ monthMedia, year }: Props) {
     return (
       <section className={styles.section}>
         <header className={styles.header}>
-          <h2 className={styles.title}>Läst &amp; tittat</h2>
+          <h2 className={styles.title}>Läst, tittat &amp; lyssnat</h2>
           <Link href={yearHref} className={styles.link}>
             Årsöversikt →
           </Link>
@@ -51,7 +51,7 @@ export function MediaMonthSummary({ monthMedia, year }: Props) {
   return (
     <section className={styles.section}>
       <header className={styles.header}>
-        <h2 className={styles.title}>Läst &amp; tittat</h2>
+        <h2 className={styles.title}>Läst, tittat &amp; lyssnat</h2>
         <Link href={yearHref} className={styles.link}>
           Årsöversikt →
         </Link>

@@ -724,7 +724,7 @@ export function buildDayPlanItems(input: DayPlanInput): DayPlanItem[] {
       sortOrder: 0,
       doneAt: hasLog ? `${input.date}T20:00:00.000Z` : null,
       habitId: mediaHabit?.id ?? "",
-      label: mediaHabit?.label ?? "Läsa & titta",
+      label: mediaHabit?.label ?? "Läsa, titta & lyssna",
       icon: mediaHabit?.icon ?? "📺",
       accent: mediaHabit?.accent ?? "#a78bfa",
       media: input.media,

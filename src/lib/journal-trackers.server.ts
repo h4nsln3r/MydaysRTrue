@@ -16,6 +16,7 @@ import {
 } from "@/lib/intake";
 import {
   MEDIA_KIND_LABEL,
+  isLiveListenLog,
   isMediaListenVia,
   isMediaOtherKind,
   mediaDisplayTitle,
@@ -433,13 +434,15 @@ export async function getJournalTrackersForWeek(
   for (const row of mediaOtherRes.data ?? []) {
     const day = result.get(row.local_date);
     if (!day || !isMediaOtherKind(row.kind)) continue;
+    const listenVia =
+      row.listen_via && isMediaListenVia(row.listen_via)
+        ? row.listen_via
+        : null;
+    if (isLiveListenLog({ listenVia })) continue;
     const kindLabel = mediaOtherKindLabel({
       kind: row.kind,
       otherLabel: row.other_label,
-      listenVia:
-        row.listen_via && isMediaListenVia(row.listen_via)
-          ? row.listen_via
-          : null,
+      listenVia,
     });
     day.media.push({
       entryId: `media-other-${row.id}`,

@@ -5,6 +5,7 @@ import {
   MEDIA_OTHER_KIND_ICON,
   mediaDayLogDetail,
   mediaDisplayTitle,
+  isLiveListenLog,
   mediaOtherKindLabel,
   mediaRatingLabel,
   type MonthMediaContext,
@@ -18,8 +19,9 @@ interface Props {
 
 export function MediaMonthSummary({ monthMedia, year }: Props) {
   const yearHref = `/year?y=${year}&view=progress`;
+  const others = monthMedia.others.filter((entry) => !isLiveListenLog(entry));
 
-  if (monthMedia.entries.length === 0 && monthMedia.others.length === 0) {
+  if (monthMedia.entries.length === 0 && others.length === 0) {
     return (
       <section className={styles.section}>
         <header className={styles.header}>
@@ -99,7 +101,7 @@ export function MediaMonthSummary({ monthMedia, year }: Props) {
             </li>
           );
         })}
-        {monthMedia.others.map((entry) => (
+        {others.map((entry) => (
           <li key={entry.id} className={styles.item}>
             <span className={styles.icon} aria-hidden>
               {MEDIA_OTHER_KIND_ICON[entry.kind]}

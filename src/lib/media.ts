@@ -295,6 +295,13 @@ export function mediaOtherLogDetail(log: MediaOtherLog): string {
   return `${mediaOtherKindLabel(log)} · ${log.note.trim()}`;
 }
 
+/** Live listens are shown on the live list, not again under läsa, titta & lyssna. */
+export function isLiveListenLog(
+  log: Pick<MediaOtherLog, "listenVia">,
+): boolean {
+  return log.listenVia === "live";
+}
+
 export function hasMediaDayActivity(
   dayLogs: MediaDayLog[],
   otherLogs: readonly MediaOtherLog[] = [],
@@ -327,7 +334,9 @@ export function mediaDaySummary(
       .map(({ log, item }) =>
         mediaDayLogDetail(item, log.position, log.didConsume),
       ),
-    ...otherLogs.map((log) => mediaOtherLogDetail(log)),
+    ...otherLogs
+      .filter((log) => !isLiveListenLog(log))
+      .map((log) => mediaOtherLogDetail(log)),
     ...cinemaVisits.map((visit) => cinemaMediaDetail(visit)),
   ];
   return parts.length > 0 ? parts.join(" · ") : null;

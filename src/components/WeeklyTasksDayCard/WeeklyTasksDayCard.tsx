@@ -1217,16 +1217,6 @@ export function WeeklyTaskRow({
               onRemove={() => reschedule("remove")}
             />
           ) : null}
-          {localDate ? (
-            <button
-              type="button"
-              className={styles.removeWeekBtn}
-              onClick={() => reschedule("remove")}
-              disabled={pending}
-            >
-              Ta bort från dagen
-            </button>
-          ) : null}
           {showPlanNoteField ? (
             <div className={styles.planReadout}>
               <div className={styles.planReadoutHead}>
@@ -1794,6 +1784,16 @@ export function WeeklyTaskRow({
                 ))}
               </select>
             </label>
+          ) : null}
+          {localDate ? (
+            <button
+              type="button"
+              className={styles.undoBtn}
+              onClick={() => reschedule("remove")}
+              disabled={pending}
+            >
+              Ta bort från dagen
+            </button>
           ) : null}
         </div>
       ) : null}

@@ -443,6 +443,14 @@ export function CardioSessionRow({
               </button>
             </>
           )}
+          <button
+            type="button"
+            className={styles.undoBtn}
+            onClick={() => reschedule("remove")}
+            disabled={pending}
+          >
+            Ta bort från dagen
+          </button>
         </div>
       ) : null}
     </li>

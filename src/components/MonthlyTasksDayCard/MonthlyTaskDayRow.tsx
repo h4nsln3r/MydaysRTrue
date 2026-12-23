@@ -400,14 +400,6 @@ export function MonthlyTaskDayRow({
             onMove={moveToWeekday}
             onRemove={removeFromWeek}
           />
-          <button
-            type="button"
-            className={styles.removeWeekBtn}
-            onClick={removeFromWeek}
-            disabled={pending}
-          >
-            Ta bort från dagen
-          </button>
           {isBill ? (
             <>
               <Input
@@ -583,6 +575,14 @@ export function MonthlyTaskDayRow({
           <Link href={monthHref} className={styles.weekLink}>
             Månadsplan →
           </Link>
+          <button
+            type="button"
+            className={styles.undoBtn}
+            onClick={removeFromWeek}
+            disabled={pending}
+          >
+            Ta bort från dagen
+          </button>
         </div>
       ) : null}
     </li>

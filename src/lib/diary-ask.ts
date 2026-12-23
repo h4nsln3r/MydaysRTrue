@@ -9,8 +9,23 @@ import {
   weekStartISO,
 } from "@/lib/date";
 import { LEAVE_KIND_LABEL, type LeavePeriod } from "@/lib/leave";
+import {
+  MEDIA_KIND_LABEL,
+  mediaDisplayTitle,
+  mediaRatingLabel,
+  type MediaKind,
+} from "@/lib/media";
+import {
+  buildDiaryAskDomainLines,
+  diaryAskDomainsHaveMaterial,
+  emptyDiaryAskDomains,
+  type DiaryAskDomains,
+} from "@/lib/diary-ask-domains";
 import { MOOD_LABEL, type MoodKey } from "@/lib/mood";
 import { WORK_KIND_LABEL, type WorkKind } from "@/lib/work";
+
+export type { DiaryAskDomains };
+export { emptyDiaryAskDomains };
 
 export const DIARY_QUESTION_MAX = 400;
 export const DIARY_ANSWER_MAX = 4000;
@@ -45,6 +60,26 @@ export interface DiaryAskMoment {
   label: string;
 }
 
+export interface DiaryAskMedia {
+  date: string | null;
+  year: number;
+  kind: MediaKind;
+  title: string;
+  season: number | null;
+  rating: number | null;
+  note: string | null;
+}
+
+export interface DiaryAskRating {
+  date: string | null;
+  year: number;
+  kindLabel: string;
+  title: string;
+  rating: number;
+  /** Film, bok, serie eller bio. */
+  media: boolean;
+}
+
 export interface DiaryAskBriefInput {
   through: string;
   notes: DiaryAskNote[];
@@ -52,6 +87,9 @@ export interface DiaryAskBriefInput {
   work: DiaryAskWork[];
   training: DiaryAskMoment[];
   moments: DiaryAskMoment[];
+  media: DiaryAskMedia[];
+  ratings: DiaryAskRating[];
+  domains: DiaryAskDomains;
   leave: LeavePeriod[];
   /** Older rows were cut off by the fetch cap. */
   olderRowsOmitted: boolean;
@@ -105,6 +143,8 @@ export function buildDiaryAskBrief(input: DiaryAskBriefInput): DiaryAskBrief {
   let noteCount = 0;
   let trainingCount = 0;
   let momentCount = 0;
+  let mediaCount = 0;
+  let ratedMediaCount = 0;
 
   for (const note of input.notes) {
     const body = clip(note.body, 180);
@@ -149,6 +189,20 @@ export function buildDiaryAskBrief(input: DiaryAskBriefInput): DiaryAskBrief {
     momentCount += 1;
   }
 
+  for (const item of input.media) {
+    if (item.year < 2016) continue;
+    const date = mediaDate(item, input.through);
+    if (item.date && item.date > input.through) continue;
+    const label = clip(mediaMomentLabel(item), 80);
+    mediaCount += 1;
+    if (item.rating != null) ratedMediaCount += 1;
+    const week = date && label ? bucket(date) : null;
+    if (!week || !label) continue;
+    week.fragments.push(label);
+    const extra = clip(item.note ?? "", 80);
+    if (extra) week.fragments.push(extra);
+  }
+
   for (const period of input.leave) {
     if (period.endDate < "2016-01-01" || period.startDate > input.through) continue;
     let cursor = weekStartISO(parseLocalISO(period.startDate));
@@ -165,7 +219,13 @@ export function buildDiaryAskBrief(input: DiaryAskBriefInput): DiaryAskBrief {
   }
 
   const ordered = [...weeks.values()].sort((a, b) => a.weekStart.localeCompare(b.weekStart));
-  if (ordered.length === 0) {
+  const ratingLines = buildRatingLines(input.media, input.ratings, input.through);
+  const domainLines = buildDiaryAskDomainLines(input.domains, input.through);
+  if (
+    ordered.length === 0 &&
+    ratingLines.length === 0 &&
+    !diaryAskDomainsHaveMaterial(input.domains)
+  ) {
     return { brief: "Inget loggat i dagboken.", hasMaterial: false, spanLabel: null };
   }
 
@@ -184,6 +244,13 @@ export function buildDiaryAskBrief(input: DiaryAskBriefInput): DiaryAskBrief {
   if (noteCount > 0) facts.push(`Anteckningar: ${noteCount}`);
   if (trainingCount > 0) facts.push(`Träningspass: ${trainingCount}`);
   if (momentCount > 0) facts.push(`Live och spelningar: ${momentCount}`);
+  if (mediaCount > 0) {
+    facts.push(
+      ratedMediaCount > 0
+        ? `Film, bok och serie: ${mediaCount} titlar, ${ratedMediaCount} med betyg`
+        : `Film, bok och serie: ${mediaCount} titlar`,
+    );
+  }
 
   const first = ordered[0]?.weekStart;
   const last = ordered[ordered.length - 1]?.weekStart;
@@ -196,13 +263,15 @@ export function buildDiaryAskBrief(input: DiaryAskBriefInput): DiaryAskBrief {
 
   const lines = [
     spanLabel ? `Omfång: ${spanLabel}` : "Omfång: okänt",
-    "Varje rad är en vecka. Detaljer kan vara förkortade.",
+    "Dagboken står per vecka. Övriga loggar står i egna avsnitt.",
     "",
     "Fakta:",
     ...(facts.length > 0 ? facts.map((fact) => `- ${fact}`) : ["- Inga summerade siffror."]),
     "",
+    ...(ratingLines.length > 0 ? [...ratingLines, ""] : []),
+    ...(domainLines.length > 0 ? [...domainLines, ""] : []),
     "Veckor:",
-    ...chosen,
+    ...(chosen.length > 0 ? chosen : ["Inga veckorader."]),
   ];
 
   if (input.olderRowsOmitted) {
@@ -251,6 +320,75 @@ function weekLine(week: WeekBits, detailed: boolean): string {
     `${formatWeekLabel(week.weekStart)} — ${body || "få loggar"}`,
     detailed ? 360 : 200,
   );
+}
+
+function mediaDate(item: DiaryAskMedia, through: string): string | null {
+  if (item.date && /^\d{4}-\d{2}-\d{2}$/.test(item.date) && item.date <= through) {
+    return item.date;
+  }
+  return null;
+}
+
+function mediaMomentLabel(item: DiaryAskMedia): string {
+  const kind = MEDIA_KIND_LABEL[item.kind].toLowerCase();
+  const title = mediaDisplayTitle(item);
+  const rating = mediaRatingLabel(item.rating);
+  return rating ? `${kind} ${title} ${rating}` : `${kind} ${title}`;
+}
+
+function buildRatingLines(
+  media: DiaryAskMedia[],
+  ratings: DiaryAskRating[],
+  through: string,
+): string[] {
+  const rows: DiaryAskRating[] = [];
+  for (const item of media) {
+    if (item.rating == null || item.year < 2016) continue;
+    if (item.date && item.date > through) continue;
+    rows.push({
+      date: mediaDate(item, through),
+      year: item.year,
+      kindLabel: MEDIA_KIND_LABEL[item.kind].toLowerCase(),
+      title: mediaDisplayTitle(item),
+      rating: item.rating,
+      media: true,
+    });
+  }
+  for (const row of ratings) {
+    if ((row.date && row.date > through) || row.year < 2016) continue;
+    rows.push(row);
+  }
+  if (rows.length === 0) return [];
+
+  rows.sort((a, b) => {
+    if (a.year !== b.year) return b.year - a.year;
+    if (a.rating !== b.rating) return b.rating - a.rating;
+    return (b.date ?? "").localeCompare(a.date ?? "");
+  });
+
+  const lines = [
+    "Betyg 1–10:",
+    "Film, bok, serie och bio räknas som media. Live och spelningar har egna betyg.",
+  ];
+
+  const years = [...new Set(rows.map((row) => row.year))];
+  for (const year of years) {
+    const mediaRows = rows.filter((row) => row.year === year && row.media);
+    if (mediaRows.length === 0) continue;
+    const top = mediaRows[0]?.rating;
+    if (top == null) continue;
+    const winners = mediaRows
+      .filter((row) => row.rating === top)
+      .map((row) => `${row.title} (${row.kindLabel})`);
+    lines.push(`Högst ${year} bland film, bok, serie och bio: ${top}/10 — ${winners.join(", ")}`);
+  }
+
+  lines.push("Alla betyg:");
+  for (const row of rows) {
+    const when = row.date ? formatDayShort(row.date) : String(row.year);
+    lines.push(`- ${when} ${row.kindLabel} ${clip(row.title, 70)} ${row.rating}/10`);
+  }
+  return lines;
 }
 
 function leaveBit(period: LeavePeriod): string {

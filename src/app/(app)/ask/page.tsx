@@ -21,11 +21,11 @@ export default async function AskPage() {
   return (
     <main className={styles.main}>
       <header className={styles.header}>
-        <p className={styles.eyebrow}>Dagbok</p>
+        <p className={styles.eyebrow}>Loggar</p>
         <h1 className={styles.title}>Fråga</h1>
         <p className={styles.lead}>
-          Ställ en fråga. Svaret läses ur anteckningar, humör, jobb, träning, live och
-          ledighet. Spara det du vill ha kvar.
+          Ställ en fråga. Svaret läses ur allt du har loggat: dagbok, mat, kropp,
+          vanor, media, uppgifter, live och pengar. Spara det du vill ha kvar.
         </p>
         {saved.error ? <p className={styles.error}>{saved.error}</p> : null}
       </header>

@@ -166,7 +166,7 @@ export function DiaryAsk({ saved, tableMissing }: Props) {
               className={styles.action}
               disabled={pending || question.trim().length < 2}
             >
-              {askPending ? "Läser dagboken…" : "Fråga"}
+              {askPending ? "Läser loggarna…" : "Fråga"}
             </button>
           </div>
         </form>
@@ -258,7 +258,7 @@ function SavedAnswer({
           onClick={() => onAskAgain(item)}
           disabled={pending}
         >
-          {retrying ? "Läser dagboken…" : "Fråga igen"}
+          {retrying ? "Läser loggarna…" : "Fråga igen"}
         </button>
         <button
           type="button"

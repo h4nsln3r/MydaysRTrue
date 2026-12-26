@@ -52,6 +52,8 @@ import {
   prependWeekDaySortOrder,
 } from "@/lib/week-plan-order.server";
 import { prependDailyPlanItem } from "@/lib/day-plan.server";
+import { parseGameLocation } from "@/lib/games";
+import { resolveUserGameId } from "@/lib/games.server";
 
 type CategoryUpdate = Database["public"]["Tables"]["task_categories"]["Update"];
 type WeeklyTaskUpdate = Database["public"]["Tables"]["weekly_tasks"]["Update"];
@@ -1019,6 +1021,9 @@ export async function addWeeklyTaskPlacementAction(input: {
   band?: string | null;
   spendKind?: string | null;
   gameId?: string | null;
+  gameTitle?: string | null;
+  gameKind?: string | null;
+  gameLocation?: string | null;
   callPerson?: string | null;
   callOtherName?: string | null;
   callMet?: boolean;
@@ -1069,16 +1074,14 @@ export async function addWeeklyTaskPlacementAction(input: {
   }
 
   let gameId: string | null = null;
-  if (isGameWeeklyTaskKey(task.key) && input.gameId?.trim()) {
-    const { data: game } = await supabase
-      .from("user_games")
-      .select("id")
-      .eq("id", input.gameId.trim())
-      .eq("user_id", user.id)
-      .is("archived_at", null)
-      .maybeSingle();
-    if (!game) return { ok: false, error: "Spelet hittades inte." };
-    gameId = game.id;
+  let gameLocation: string | null = null;
+  if (isGameWeeklyTaskKey(task.key)) {
+    gameLocation = parseGameLocation(input.gameLocation);
+    if (input.gameId?.trim() || input.gameTitle?.trim()) {
+      const resolved = await resolveUserGameId(user.id, input);
+      if (!resolved.ok) return resolved;
+      gameId = resolved.id;
+    }
   }
 
   const callPerson = isRingWeeklyTaskKey(task.key)
@@ -1116,6 +1119,7 @@ export async function addWeeklyTaskPlacementAction(input: {
     ...(musicActivity ? { music_activity: musicActivity, band } : {}),
     ...(spendKind ? { spend_kind: spendKind } : {}),
     ...(gameId ? { game_id: gameId } : {}),
+    ...(gameLocation ? { game_location: gameLocation } : {}),
     ...(callPerson
       ? {
           call_person: callPerson,
@@ -1428,6 +1432,9 @@ export async function updateWeeklyTaskPlanAction(input: {
   planTodo?: string | null;
   spendKind?: string | null;
   gameId?: string | null;
+  gameTitle?: string | null;
+  gameKind?: string | null;
+  gameLocation?: string | null;
   callPerson?: string | null;
   callOtherName?: string | null;
   callMet?: boolean;
@@ -1504,19 +1511,12 @@ export async function updateWeeklyTaskPlanAction(input: {
   }
 
   let gameId: string | null = null;
+  let gameLocation: string | null = null;
   if (isGame) {
-    gameId = input.gameId?.trim() || null;
-    if (!gameId) {
-      return { ok: false, error: "Välj vad ni ska spela." };
-    }
-    const { data: game } = await supabase
-      .from("user_games")
-      .select("id")
-      .eq("id", gameId)
-      .eq("user_id", user.id)
-      .is("archived_at", null)
-      .maybeSingle();
-    if (!game) return { ok: false, error: "Spelet hittades inte." };
+    const resolved = await resolveUserGameId(user.id, input);
+    if (!resolved.ok) return resolved;
+    gameId = resolved.id;
+    gameLocation = parseGameLocation(input.gameLocation);
   }
 
   let callPerson: RingPerson | null = null;
@@ -1577,7 +1577,7 @@ export async function updateWeeklyTaskPlanAction(input: {
       ...(kind === "shop" || kind === "expense"
         ? { spend_kind: spendKind }
         : {}),
-      ...(isGame ? { game_id: gameId } : {}),
+      ...(isGame ? { game_id: gameId, game_location: gameLocation } : {}),
       ...(isRing
         ? {
             call_person: callPerson,
@@ -2402,6 +2402,9 @@ export async function completeWeeklyTaskAction(input: {
   codingActivity?: string | null;
   /** Chosen game from the catalog (SPEL). */
   gameId?: string | null;
+  gameTitle?: string | null;
+  gameKind?: string | null;
+  gameLocation?: string | null;
   /** Who the call is with (unified Ring task). */
   callPerson?: string | null;
   callOtherName?: string | null;
@@ -2445,6 +2448,7 @@ export async function completeWeeklyTaskAction(input: {
     plan_todo: string | null;
     spend_kind: string | null;
     game_id: string | null;
+    game_location: string | null;
     call_person: string | null;
     call_other_name: string | null;
     coding_activity: string | null;
@@ -2453,7 +2457,7 @@ export async function completeWeeklyTaskAction(input: {
   if (input.placementId) {
     const { data } = await supabase
       .from("weekly_task_placements")
-      .select("id, plan_note, weekday, music_activity, band, plan_todo, spend_kind, game_id, call_person, call_other_name, coding_activity")
+      .select("id, plan_note, weekday, music_activity, band, plan_todo, spend_kind, game_id, game_location, call_person, call_other_name, coding_activity")
       .eq("id", input.placementId)
       .eq("user_id", user.id)
       .eq("task_id", input.taskId)
@@ -2463,7 +2467,7 @@ export async function completeWeeklyTaskAction(input: {
   } else {
     const { data } = await supabase
       .from("weekly_task_placements")
-      .select("id, plan_note, weekday, music_activity, band, plan_todo, spend_kind, game_id, call_person, call_other_name, coding_activity")
+      .select("id, plan_note, weekday, music_activity, band, plan_todo, spend_kind, game_id, game_location, call_person, call_other_name, coding_activity")
       .eq("user_id", user.id)
       .eq("task_id", input.taskId)
       .eq("week_start", input.weekStart)
@@ -2503,19 +2507,25 @@ export async function completeWeeklyTaskAction(input: {
   }
 
   let gameId: string | null = existing.game_id;
+  let gameLocation: string | null = existing.game_location;
   if (isGameWeeklyTaskKey(task.key)) {
-    gameId = input.gameId?.trim() || existing.game_id;
-    if (!gameId) {
-      return { ok: false, error: "Välj vilket spel det blev." };
+    const resolved = await resolveUserGameId(user.id, {
+      gameId: input.gameId?.trim() || existing.game_id,
+      gameTitle: input.gameTitle,
+      gameKind: input.gameKind,
+    });
+    if (!resolved.ok) {
+      return {
+        ok: false,
+        error:
+          resolved.error === "Skriv vad ni ska spela."
+            ? "Skriv vilket spel det blev."
+            : resolved.error,
+      };
     }
-    const { data: game } = await supabase
-      .from("user_games")
-      .select("id")
-      .eq("id", gameId)
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (!game) {
-      return { ok: false, error: "Spelet hittades inte." };
+    gameId = resolved.id;
+    if (input.gameLocation !== undefined) {
+      gameLocation = parseGameLocation(input.gameLocation);
     }
   }
 
@@ -2940,6 +2950,7 @@ export async function completeWeeklyTaskAction(input: {
         ? { coding_activity: completedCodingActivity }
         : {}),
       game_id: isGameWeeklyTaskKey(task.key) ? gameId : null,
+      game_location: isGameWeeklyTaskKey(task.key) ? gameLocation : null,
       ...(isRingWeeklyTaskKey(task.key)
         ? {
             call_person: callPerson,

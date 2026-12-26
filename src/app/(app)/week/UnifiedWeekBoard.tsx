@@ -82,7 +82,13 @@ import {
   resolveCardioKind,
   type CardioKind,
 } from "@/lib/cardio";
-import type { UserGame } from "@/lib/games";
+import {
+  emptyGameSession,
+  gameSessionFromPlacement,
+  gameSessionReady,
+  type GameSessionDraft,
+  type UserGame,
+} from "@/lib/games";
 import { matchSportId, type UserSport } from "@/lib/sports";
 import { formatWeightKg } from "@/lib/format";
 import {
@@ -1586,8 +1592,10 @@ function ItemRowContent({
   const [spendKind, setSpendKind] = useState<SpendKind | null>(
     item.kind === "task" ? parseSpendKind(item.placement?.spendKind) : null,
   );
-  const [gameId, setGameId] = useState(
-    item.kind === "task" ? (item.placement?.gameId ?? "") : "",
+  const [gameDraft, setGameDraft] = useState<GameSessionDraft>(
+    item.kind === "task"
+      ? gameSessionFromPlacement(item.placement)
+      : emptyGameSession(),
   );
   const [callPerson, setCallPerson] = useState<RingPerson | null>(
     item.kind === "task"
@@ -1928,7 +1936,14 @@ function ItemRowContent({
         ...(item.completionKind === "shop" || item.completionKind === "expense"
           ? { spendKind }
           : {}),
-        ...(isGameWeeklyTaskKey(item.taskKey) ? { gameId: gameId || null } : {}),
+        ...(isGameWeeklyTaskKey(item.taskKey)
+          ? {
+              gameId: gameDraft.gameId,
+              gameTitle: gameDraft.title,
+              gameKind: gameDraft.kind,
+              gameLocation: gameDraft.location,
+            }
+          : {}),
         ...(isRingWeeklyTaskKey(item.taskKey)
           ? {
               callPerson,
@@ -3225,8 +3240,8 @@ function ItemRowContent({
                   <>
                     <GameFields
                       games={games}
-                      value={gameId || null}
-                      onChange={(id) => setGameId(id ?? "")}
+                      value={gameDraft}
+                      onChange={setGameDraft}
                       disabled={pending}
                     />
                     <Input
@@ -3393,6 +3408,8 @@ function ItemRowContent({
                   (isRingWeeklyTaskKey(item.taskKey) && callPerson == null) ||
                   (isCodingWeeklyTaskKey(item.taskKey) &&
                     codingActivity == null) ||
+                  (isGameWeeklyTaskKey(item.taskKey) &&
+                    !gameSessionReady(gameDraft)) ||
                   ((item.completionKind === "shop" ||
                     item.completionKind === "expense") &&
                     spendKind == null)

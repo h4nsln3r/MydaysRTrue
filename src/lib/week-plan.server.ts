@@ -96,7 +96,7 @@ function weekTaskSubtitle(
   placement: Parameters<typeof formatWeeklyTaskDetail>[0] | null | undefined,
 ): string | null {
   if (isGameWeeklyTaskKey(task.key) && !placement?.gameId) {
-    return "Välj vad ni ska spela";
+    return "Skriv vad ni ska spela";
   }
   if (isCodingWeeklyTaskKey(task.key) && !placement?.codingActivity) {
     return "Välj kodning, lära eller friend kod";

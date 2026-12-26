@@ -343,6 +343,7 @@ interface WeeklyPlacementRow {
   on_hold: boolean;
   coding_project_id: string | null;
   game_id: string | null;
+  game_location: string | null;
   call_person: string | null;
   call_other_name: string | null;
   call_met: boolean | null;
@@ -391,6 +392,7 @@ function rowToPlacement(
     gameTitle: game?.title ?? null,
     gameKind: game?.kind ?? null,
     gameIcon: game?.icon ?? null,
+    gameLocation: r.game_location?.trim() || null,
   };
 }
 
@@ -496,7 +498,7 @@ const WEEKLY_TASK_SELECT =
   "id, category_id, key, title, notes, icon, accent, sort_order, default_weekday, completion_kind, single_week_start, enabled, is_repeatable, weekly_goal";
 
 const WEEKLY_PLACEMENT_SELECT =
-  "id, task_id, week_start, weekday, day_sort_order, done_at, plan_note, note, shop_location, shop_amount, shop_amount_expr, spend_kind, laundry_loads, laundry_booked_from_id, band, music_activity, plan_todo, music_log_kind, gig_id, live_event_id, on_hold, coding_project_id, game_id, call_person, call_other_name, call_met, coding_activity";
+  "id, task_id, week_start, weekday, day_sort_order, done_at, plan_note, note, shop_location, shop_amount, shop_amount_expr, spend_kind, laundry_loads, laundry_booked_from_id, band, music_activity, plan_todo, music_log_kind, gig_id, live_event_id, on_hold, coding_project_id, game_id, game_location, call_person, call_other_name, call_met, coding_activity";
 
 const CHECKLIST_SELECT = "id, task_id, text, sort_order";
 
@@ -1085,6 +1087,7 @@ function forwardHoldPlacement(taskId: string, weekStart: string): WeeklyPlacemen
     gameTitle: null,
     gameKind: null,
     gameIcon: null,
+    gameLocation: null,
   };
 }
 

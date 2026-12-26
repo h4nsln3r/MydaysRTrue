@@ -332,7 +332,8 @@ export function DayActivitiesCard({
 
   useEffect(() => {
     if (!adding) return;
-    const timer = window.setTimeout(stopAdding, 12000);
+    // Keep the loading row until the new item is in the list.
+    const timer = window.setTimeout(stopAdding, 90000);
     return () => window.clearTimeout(timer);
   }, [adding]);
 

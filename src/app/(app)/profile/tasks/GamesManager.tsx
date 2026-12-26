@@ -87,8 +87,8 @@ export function GamesManager({ games }: Props) {
       <header className={styles.header}>
         <h2 className={styles.title}>Spelbibliotek</h2>
         <p className={styles.muted}>
-          Välj bland de här när du drar in Spel i veckoplanen. D&D ligger som
-          rollspel — lägg till brädspel, PC-spel, kortspel och mer.
+          Spel du skriver när du lägger in en session sparas här, så du kan
+          välja dem igen. D&D ligger som rollspel.
         </p>
       </header>
 

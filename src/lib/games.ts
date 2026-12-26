@@ -59,3 +59,50 @@ export function formatGameLabel(game: {
   if (kind) return `${name} · ${kind}`;
   return name;
 }
+
+export const GAME_TITLE_MAX = 80;
+export const GAME_LOCATION_MAX = 120;
+
+export interface GameSessionDraft {
+  kind: GameKind | null;
+  title: string;
+  location: string;
+  gameId: string | null;
+}
+
+export function emptyGameSession(): GameSessionDraft {
+  return { kind: null, title: "", location: "", gameId: null };
+}
+
+export function gameSessionFromPlacement(
+  placement?: {
+    gameId?: string | null;
+    gameTitle?: string | null;
+    gameKind?: GameKind | null;
+    gameLocation?: string | null;
+  } | null,
+): GameSessionDraft {
+  return {
+    kind: placement?.gameKind ?? null,
+    title: placement?.gameTitle ?? "",
+    location: placement?.gameLocation ?? "",
+    gameId: placement?.gameId ?? null,
+  };
+}
+
+export function gameSessionReady(draft: GameSessionDraft): boolean {
+  return Boolean(draft.kind && draft.title.trim());
+}
+
+export function parseGameLocation(
+  value: string | null | undefined,
+): string | null {
+  const trimmed = (value ?? "").trim().slice(0, GAME_LOCATION_MAX);
+  return trimmed || null;
+}
+
+export function gamesOfKind(games: UserGame[], kind: GameKind): UserGame[] {
+  return games
+    .filter((game) => game.kind === kind)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.title.localeCompare(b.title, "sv"));
+}

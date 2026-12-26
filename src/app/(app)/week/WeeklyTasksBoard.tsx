@@ -145,6 +145,7 @@ export function WeeklyTasksBoard({ weekStart, tasks, categories }: Props) {
                   gameTitle: null,
                   gameKind: null,
                   gameIcon: null,
+                  gameLocation: null,
                 }),
                 id: t.placement?.id ?? "optimistic",
                 taskId,

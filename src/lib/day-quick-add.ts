@@ -15,7 +15,13 @@ import {
   LIVE_EVENT_KINDS,
   type LiveEventKind,
 } from "@/lib/live-events";
-import type { UserGame } from "@/lib/games";
+import {
+  GAME_KIND_ICON,
+  GAME_KIND_LABEL,
+  GAME_KINDS,
+  type GameKind,
+  type UserGame,
+} from "@/lib/games";
 import type { UserSport } from "@/lib/sports";
 import {
   CODING_ACTIVITIES,
@@ -88,6 +94,9 @@ export type DayQuickAddPayload =
       band?: string | null;
       spendKind?: SpendKind | null;
       gameId?: string | null;
+      gameKind?: GameKind | null;
+      gameTitle?: string | null;
+      gameLocation?: string | null;
       callPerson?: RingPerson | null;
       callOtherName?: string | null;
       callMet?: boolean;
@@ -105,6 +114,7 @@ export type DayQuickAddStep =
   | { type: "commit"; payload: DayQuickAddPayload }
   | { type: "band"; taskId: string; activity: MusicActivity; thenList: boolean }
   | { type: "callOther"; taskId: string; met: boolean }
+  | { type: "game"; taskId: string; gameKind: GameKind }
   | { type: "live"; kind: LiveEventKind }
   | {
       type: "list";
@@ -184,7 +194,7 @@ function taskPayloadStep(
   return { type: "list", title, payload };
 }
 
-function taskStep(task: DayQuickAddTask, games: UserGame[]): DayQuickAddStep {
+function taskStep(task: DayQuickAddTask): DayQuickAddStep {
   if (task.completionKind === "music" || isMusicWeeklyTaskKey(task.key)) {
     return {
       type: "menu",
@@ -230,18 +240,12 @@ function taskStep(task: DayQuickAddTask, games: UserGame[]): DayQuickAddStep {
     return {
       type: "menu",
       title: task.title,
-      emptyHint: "Inga spel att välja. Lägg till spel under Inställningar.",
-      items: [...games]
-        .sort((a, b) => a.sortOrder - b.sortOrder)
-        .map((game) => ({
-          id: `${task.id}:${game.id}`,
-          label: game.title,
-          icon: game.icon,
-          step: {
-            type: "commit",
-            payload: { kind: "task", taskId: task.id, gameId: game.id },
-          },
-        })),
+      items: GAME_KINDS.map((gameKind) => ({
+        id: `${task.id}:${gameKind}`,
+        label: GAME_KIND_LABEL[gameKind],
+        icon: GAME_KIND_ICON[gameKind],
+        step: { type: "game", taskId: task.id, gameKind },
+      })),
     };
   }
 
@@ -327,7 +331,7 @@ function categoryItem(
     id: task.id,
     label: task.title,
     icon: task.icon,
-    step: taskStep(task, games),
+    step: taskStep(task),
     progress: { done: task.done, goal: task.goal },
   }));
   const progress = sumProgress(items);
@@ -384,6 +388,7 @@ export interface QuickAddMenuLevel {
 export type QuickAddLeaf =
   | { type: "band"; taskId: string; activity: MusicActivity; thenList: boolean }
   | { type: "callOther"; taskId: string; met: boolean }
+  | { type: "game"; taskId: string; gameKind: GameKind }
   | {
       type: "list";
       title: string;
@@ -427,6 +432,16 @@ export function followQuickAddMenus(
     return {
       menus,
       leaf: { type: "callOther", taskId: current.taskId, met: current.met },
+    };
+  }
+  if (current.type === "game") {
+    return {
+      menus,
+      leaf: {
+        type: "game",
+        taskId: current.taskId,
+        gameKind: current.gameKind,
+      },
     };
   }
   if (current.type === "list") {

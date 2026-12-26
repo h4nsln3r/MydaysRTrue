@@ -284,6 +284,9 @@ export async function quickAddDayActivityAction(input: {
         band: payload.band,
         spendKind: payload.spendKind,
         gameId: payload.gameId,
+        gameTitle: payload.gameTitle,
+        gameKind: payload.gameKind,
+        gameLocation: payload.gameLocation,
         callPerson: payload.callPerson,
         callOtherName: payload.callOtherName,
         callMet: payload.callMet,
@@ -346,6 +349,9 @@ async function addPlannedWeeklyTask(input: {
   band?: string | null;
   spendKind?: string | null;
   gameId?: string | null;
+  gameTitle?: string | null;
+  gameKind?: string | null;
+  gameLocation?: string | null;
   callPerson?: string | null;
   callOtherName?: string | null;
   callMet?: boolean;
@@ -399,8 +405,8 @@ async function addPlannedWeeklyTask(input: {
           : "Välj om utgiften är privat eller delad.",
     };
   }
-  if (isGame && !input.gameId?.trim()) {
-    return { ok: false, error: "Välj vad ni ska spela." };
+  if (isGame && !input.gameId?.trim() && !input.gameTitle?.trim()) {
+    return { ok: false, error: "Skriv vad ni ska spela." };
   }
   if (isRing && !parseRingPerson(input.callPerson ?? null)) {
     return { ok: false, error: "Välj vem du ska ringa." };
@@ -431,6 +437,9 @@ async function addPlannedWeeklyTask(input: {
     band: input.band,
     spendKind: input.spendKind,
     gameId: input.gameId,
+    gameTitle: input.gameTitle,
+    gameKind: input.gameKind,
+    gameLocation: input.gameLocation,
     callPerson: input.callPerson,
     callOtherName: input.callOtherName,
     callMet: input.callMet,

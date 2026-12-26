@@ -69,10 +69,17 @@ import {
   type DayQuickAddTask,
 } from "@/lib/day-quick-add";
 import type { CodingProject } from "@/lib/coding";
-import type { UserGame } from "@/lib/games";
-import { GAME_KIND_LABEL } from "@/lib/games";
+import type { GameSessionDraft, UserGame } from "@/lib/games";
+import {
+  GAME_KIND_LABEL,
+  GAME_LOCATION_MAX,
+  gameSessionFromPlacement,
+  gameSessionReady,
+  gamesOfKind,
+} from "@/lib/games";
 import { createCodingProjectAction } from "@/app/(app)/coding-actions";
 import { GameFields } from "@/components/GameFields/GameFields";
+import { GameCombobox } from "@/components/GameFields/GameCombobox";
 import { RingFields } from "@/components/RingFields/RingFields";
 import {
   formatKr,
@@ -285,6 +292,9 @@ export function WeeklyTaskQuickAdd({
   const [bandChoice, setBandChoice] = useState("");
   const [bandOther, setBandOther] = useState("");
   const [callOther, setCallOther] = useState("");
+  const [gameTitle, setGameTitle] = useState("");
+  const [gameLocation, setGameLocation] = useState("");
+  const [gameId, setGameId] = useState<string | null>(null);
   const [putInList, setPutInList] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -312,6 +322,9 @@ export function WeeklyTaskQuickAdd({
     setBandChoice("");
     setBandOther("");
     setCallOther("");
+    setGameTitle("");
+    setGameLocation("");
+    setGameId(null);
     setPutInList(false);
   };
 
@@ -333,6 +346,9 @@ export function WeeklyTaskQuickAdd({
     setBandChoice("");
     setBandOther("");
     setCallOther("");
+    setGameTitle("");
+    setGameLocation("");
+    setGameId(null);
     setPutInList(false);
   };
 
@@ -361,6 +377,20 @@ export function WeeklyTaskQuickAdd({
           band: bandName,
         },
         listText: leaf.thenList && putInList ? title.trim() : null,
+      };
+    }
+    if (leaf.type === "game") {
+      if (!gameTitle.trim()) return null;
+      return {
+        payload: {
+          kind: "task",
+          taskId: leaf.taskId,
+          gameKind: leaf.gameKind,
+          gameTitle: gameTitle.trim(),
+          gameLocation: gameLocation.trim() || null,
+          gameId,
+        },
+        listText: null,
       };
     }
     return {
@@ -529,6 +559,29 @@ export function WeeklyTaskQuickAdd({
           autoFocus
         />
       ) : null}
+      {trail.leaf?.type === "game" ? (
+        <>
+          <GameCombobox
+            games={gamesOfKind(games, trail.leaf.gameKind)}
+            value={gameTitle}
+            selectedId={gameId}
+            disabled={pending}
+            autoFocus
+            onChange={({ title, gameId: nextGameId }) => {
+              setGameTitle(title);
+              setGameId(nextGameId);
+            }}
+          />
+          <Input
+            label="Var? (valfritt)"
+            value={gameLocation}
+            onChange={(e) => setGameLocation(e.target.value)}
+            placeholder="t.ex. hemma, hos Anna"
+            maxLength={GAME_LOCATION_MAX}
+            disabled={pending}
+          />
+        </>
+      ) : null}
       {listReady && listTitle ? (
         <label className={styles.checkRow}>
           <input
@@ -693,7 +746,9 @@ export function WeeklyTaskRow({
   const [codingActivity, setCodingActivity] = useState<CodingActivity | null>(
     parseCodingActivity(placement?.codingActivity),
   );
-  const [gameId, setGameId] = useState(placement?.gameId ?? "");
+  const [gameDraft, setGameDraft] = useState<GameSessionDraft>(() =>
+    gameSessionFromPlacement(placement),
+  );
   const [callPerson, setCallPerson] = useState<RingPerson | null>(
     parseRingPerson(placement?.callPerson),
   );
@@ -738,7 +793,7 @@ export function WeeklyTaskRow({
     setMusicTitle(placement?.musicLogKind ? (placement.note ?? "") : "");
     setCodingProjectId(placement?.codingProjectId ?? "");
     setCodingActivity(parseCodingActivity(placement?.codingActivity));
-    setGameId(placement?.gameId ?? "");
+    setGameDraft(gameSessionFromPlacement(placement));
     setCallPerson(parseRingPerson(placement?.callPerson));
     setCallOtherName(placement?.callOtherName ?? "");
     setCallMet(placement?.callMet ?? false);
@@ -755,6 +810,9 @@ export function WeeklyTaskRow({
     placement?.codingProjectId,
     placement?.codingActivity,
     placement?.gameId,
+    placement?.gameTitle,
+    placement?.gameKind,
+    placement?.gameLocation,
     placement?.callPerson,
     placement?.callOtherName,
     placement?.callMet,
@@ -873,7 +931,10 @@ export function WeeklyTaskRow({
             : null,
         codingProjectId: isCoding ? codingProjectId || null : undefined,
         codingActivity: isCoding ? codingActivity : undefined,
-        gameId: isGame ? gameId || null : undefined,
+        gameId: isGame ? gameDraft.gameId : undefined,
+        gameTitle: isGame ? gameDraft.title : undefined,
+        gameKind: isGame ? gameDraft.kind : undefined,
+        gameLocation: isGame ? gameDraft.location : undefined,
         callPerson: isRing ? callPerson : undefined,
         callOtherName: isRing ? callOtherName : undefined,
         callMet: isRing ? callMet : undefined,
@@ -947,7 +1008,7 @@ export function WeeklyTaskRow({
       setMusicRating("");
       setCodingProjectId("");
       setCodingActivity(null);
-      setGameId("");
+      setGameDraft(gameSessionFromPlacement(null));
       setCallPerson(null);
       setCallOtherName("");
       setNewProjectTitle("");
@@ -1441,8 +1502,8 @@ export function WeeklyTaskRow({
               {isGame && !done ? (
                 <GameFields
                   games={games}
-                  value={gameId || null}
-                  onChange={(id) => setGameId(id ?? "")}
+                  value={gameDraft}
+                  onChange={setGameDraft}
                   disabled={pending}
                 />
               ) : null}
@@ -1452,6 +1513,9 @@ export function WeeklyTaskRow({
                   {placement.gameTitle}
                   {placement.gameKind
                     ? ` · ${GAME_KIND_LABEL[placement.gameKind]}`
+                    : ""}
+                  {placement.gameLocation
+                    ? ` · ${placement.gameLocation}`
                     : ""}
                 </p>
               ) : null}
@@ -1730,6 +1794,7 @@ export function WeeklyTaskRow({
                   spendKind == null) ||
                 (isRing && callPerson == null) ||
                 (isCoding && codingActivity == null) ||
+                (isGame && !gameSessionReady(gameDraft)) ||
                 (showLaundryMode &&
                   laundryMode === "book" &&
                   (!laundryBookDate || !laundryBookTime))

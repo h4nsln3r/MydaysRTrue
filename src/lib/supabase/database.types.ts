@@ -1096,6 +1096,7 @@ export interface Database {
           coding_project_id: string | null;
           coding_activity: "code" | "learn" | "friend" | null;
           game_id: string | null;
+          game_location: string | null;
           call_person: "mamma" | "sanna" | "farmor" | "ovrigt" | null;
           call_other_name: string | null;
           call_met: boolean;
@@ -1128,6 +1129,7 @@ export interface Database {
           coding_project_id?: string | null;
           coding_activity?: "code" | "learn" | "friend" | null;
           game_id?: string | null;
+          game_location?: string | null;
           call_person?: "mamma" | "sanna" | "farmor" | "ovrigt" | null;
           call_other_name?: string | null;
           call_met?: boolean;
@@ -1160,6 +1162,7 @@ export interface Database {
           coding_project_id?: string | null;
           coding_activity?: "code" | "learn" | "friend" | null;
           game_id?: string | null;
+          game_location?: string | null;
           call_person?: "mamma" | "sanna" | "farmor" | "ovrigt" | null;
           call_other_name?: string | null;
           call_met?: boolean;

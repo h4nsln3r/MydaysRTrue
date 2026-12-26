@@ -22,7 +22,14 @@ import {
   type TaskCategory,
   type Weekday,
 } from "@/lib/tasks";
-import type { UserGame } from "@/lib/games";
+import {
+  GAME_KIND_LABEL,
+  GAME_LOCATION_MAX,
+  gamesOfKind,
+  type GameKind,
+  type UserGame,
+} from "@/lib/games";
+import { GameCombobox } from "@/components/GameFields/GameCombobox";
 import {
   LIVE_EVENT_KIND_LABEL,
   type LiveEventKind,
@@ -49,6 +56,7 @@ type View =
   | { type: "oneOff" }
   | { type: "band"; taskId: string; activity: MusicActivity; thenList: boolean }
   | { type: "callOther"; taskId: string; met: boolean }
+  | { type: "game"; taskId: string; gameKind: GameKind }
   | { type: "live"; kind: LiveEventKind }
   | {
       type: "list";
@@ -80,6 +88,9 @@ export function DayQuickAdd({
   ]);
   const [bandText, setBandText] = useState("");
   const [otherName, setOtherName] = useState("");
+  const [gameTitle, setGameTitle] = useState("");
+  const [gameLocation, setGameLocation] = useState("");
+  const [gameId, setGameId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -102,6 +113,9 @@ export function DayQuickAdd({
     setError(null);
     setBandText("");
     setOtherName("");
+    setGameTitle("");
+    setGameLocation("");
+    setGameId(null);
     setViews((prev) => [...prev, next]);
   };
 
@@ -155,6 +169,10 @@ export function DayQuickAdd({
       push({ type: "callOther", taskId: step.taskId, met: step.met });
       return;
     }
+    if (step.type === "game") {
+      push({ type: "game", taskId: step.taskId, gameKind: step.gameKind });
+      return;
+    }
     if (step.type === "live") {
       push({ type: "live", kind: step.kind });
       return;
@@ -182,7 +200,9 @@ export function DayQuickAdd({
           ? view.title
           : view.type === "live"
             ? LIVE_EVENT_KIND_LABEL[view.kind]
-            : "Ring övrigt";
+            : view.type === "game"
+              ? GAME_KIND_LABEL[view.gameKind]
+              : "Ring övrigt";
 
   return createPortal(
     <div className={styles.backdrop} onClick={onCancel}>
@@ -317,6 +337,35 @@ export function DayQuickAdd({
             />
           ) : null}
 
+          {view.type === "game" ? (
+            <GameStep
+              games={games}
+              gameKind={view.gameKind}
+              pending={pending}
+              title={gameTitle}
+              location={gameLocation}
+              gameId={gameId}
+              onTitle={(value) => {
+                setGameTitle(value);
+              }}
+              onLocation={setGameLocation}
+              onPickSaved={(title, nextGameId) => {
+                setGameTitle(title);
+                setGameId(nextGameId);
+              }}
+              onAdd={() =>
+                commit({
+                  kind: "task",
+                  taskId: view.taskId,
+                  gameKind: view.gameKind,
+                  gameTitle: gameTitle.trim(),
+                  gameLocation: gameLocation.trim() || null,
+                  gameId,
+                })
+              }
+            />
+          ) : null}
+
           {view.type === "callOther" ? (
             <div>
               <Input
@@ -378,6 +427,72 @@ const LIVE_LOCATION_PLACEHOLDER: Record<LiveEventKind, string> = {
   cinema: "t.ex. Filmstaden",
   other: "t.ex. hos vänner",
 };
+
+function GameStep({
+  games,
+  gameKind,
+  pending,
+  title,
+  location,
+  gameId,
+  onTitle,
+  onLocation,
+  onPickSaved,
+  onAdd,
+}: {
+  games: UserGame[];
+  gameKind: GameKind;
+  pending: boolean;
+  title: string;
+  location: string;
+  gameId: string | null;
+  onTitle: (value: string) => void;
+  onLocation: (value: string) => void;
+  onPickSaved: (title: string, gameId: string | null) => void;
+  onAdd: () => void;
+}) {
+  const saved = gamesOfKind(games, gameKind);
+
+  return (
+    <div className={styles.listStep}>
+      <p className={styles.hint}>Läggs på den här dagen.</p>
+      <GameCombobox
+        games={saved}
+        value={title}
+        selectedId={gameId}
+        disabled={pending}
+        autoFocus
+        onChange={({ title: nextTitle, gameId: nextGameId }) => {
+          onTitle(nextTitle);
+          onPickSaved(nextTitle, nextGameId);
+        }}
+        onSubmit={() => {
+          if (title.trim()) onAdd();
+        }}
+      />
+      <Input
+        label="Var? (valfritt)"
+        value={location}
+        onChange={(e) => onLocation(e.target.value)}
+        placeholder="t.ex. hemma, hos Anna"
+        maxLength={GAME_LOCATION_MAX}
+        disabled={pending}
+      />
+      <div className={styles.actions}>
+        <Button
+          type="button"
+          variant="primary"
+          size="md"
+          loading={pending}
+          disabled={pending || !title.trim()}
+          onClick={onAdd}
+        >
+          Lägg till
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 function LiveStep({
   kind,

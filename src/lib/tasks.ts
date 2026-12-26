@@ -906,6 +906,8 @@ export interface WeeklyPlacement {
   gameTitle: string | null;
   gameKind: GameKind | null;
   gameIcon: string | null;
+  /** Optional place for the game session. */
+  gameLocation: string | null;
 }
 
 export interface WeeklyTaskChecklistCompletion {
@@ -1051,6 +1053,7 @@ export function formatWeeklyTaskDetail(
   if (gameKindLabel || placement.gameTitle?.trim()) {
     const bits: string[] = [];
     if (gameKindLabel) bits.push(gameKindLabel);
+    if (placement.gameLocation?.trim()) bits.push(placement.gameLocation.trim());
     if (placement.planNote?.trim()) bits.push(placement.planNote.trim());
     if (placement.note?.trim()) bits.push(placement.note.trim());
     if (bits.length > 0) return bits.join(" · ");

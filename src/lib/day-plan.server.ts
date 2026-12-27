@@ -1,6 +1,36 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 
+export async function getDailyPlanSkips(
+  userId: string,
+  localDate: string,
+): Promise<Set<string>> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("daily_plan_skips")
+    .select("item_key")
+    .eq("user_id", userId)
+    .eq("local_date", localDate);
+
+  return new Set((data ?? []).map((row) => row.item_key));
+}
+
+export async function getDailyPlanSkipsInRange(
+  userId: string,
+  startDate: string,
+  endDate: string,
+): Promise<Array<{ local_date: string; item_key: string }>> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("daily_plan_skips")
+    .select("local_date, item_key")
+    .eq("user_id", userId)
+    .gte("local_date", startDate)
+    .lte("local_date", endDate);
+
+  return data ?? [];
+}
+
 export async function getDailyPlanOrder(
   userId: string,
   localDate: string,

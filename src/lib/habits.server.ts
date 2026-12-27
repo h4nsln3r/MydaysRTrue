@@ -49,9 +49,78 @@ import { leaveKindByDate } from "@/lib/leave";
 import { getLeavePeriodsInRange } from "@/lib/leave.server";
 import { getWorkLogsInRange } from "@/lib/work.server";
 import {
+  getDailyPlanSkips,
+  getDailyPlanSkipsInRange,
+} from "@/lib/day-plan.server";
+import {
+  intakeSkipPartKeys,
+  isHabitSkipped,
+  mealSkipPartKeys,
+  mergePartKeys,
+  skipKeysByDate,
+  skippedPartKeysForHabit,
+  snackSkipPartKeys,
+} from "@/lib/day-plan-skips";
+import {
   journalTrackedItemDescription,
   snackSlotFromJournalEntryId,
 } from "@/lib/journal";
+
+function scoringHiddenParts(
+  habit: { kind: HabitKind | string },
+  visibilityHidden: readonly string[],
+  skipKeys: ReadonlySet<string>,
+): string[] {
+  if (habit.kind === "meal") {
+    return mergePartKeys(visibilityHidden, mealSkipPartKeys(skipKeys));
+  }
+  if (habit.kind === "snack") {
+    return mergePartKeys(visibilityHidden, snackSkipPartKeys(skipKeys));
+  }
+  if (habit.kind === "intake") {
+    return mergePartKeys(visibilityHidden, intakeSkipPartKeys(skipKeys));
+  }
+  return [...visibilityHidden];
+}
+
+function habitLoggedDespiteSkip(
+  habit: { kind: HabitKind | string },
+  date: string,
+  logs: {
+    stepsByDate: Map<string, number>;
+    activityHoursByDate: Map<string, number>;
+    mediaLogByDate: Map<string, MediaDayLog[]>;
+    mediaOtherCountByDate: Map<string, number>;
+    cinemaCountByDate: Map<string, number>;
+  },
+): boolean {
+  if (habit.kind === "steps") return logs.stepsByDate.has(date);
+  if (habit.kind === "activity_hours") return logs.activityHoursByDate.has(date);
+  if (habit.kind === "media") {
+    return (
+      (logs.mediaLogByDate.get(date)?.length ?? 0) > 0 ||
+      (logs.mediaOtherCountByDate.get(date) ?? 0) > 0 ||
+      (logs.cinemaCountByDate.get(date) ?? 0) > 0
+    );
+  }
+  return false;
+}
+
+function allHabitPartsSkipped(
+  habit: { kind: HabitKind | string },
+  hidden: readonly string[],
+  localDate: string,
+): boolean {
+  const parts = habitVisibilityParts(habit);
+  if (parts.length === 0) return false;
+  if (habit.kind === "intake") {
+    return (
+      applicableIntakeKinds(localDate).filter((kind) => !hidden.includes(kind))
+        .length === 0
+    );
+  }
+  return hidden.length >= parts.length;
+}
 
 function addLoggedKey(
   map: Map<string, Set<string>>,
@@ -461,6 +530,7 @@ export async function getDailyHabits(
     moodRes,
     liveAttendedRes,
     smokeFreeRes,
+    skippedKeysRes,
   ] = await Promise.all([
     supabase
       .from("habits")
@@ -541,9 +611,11 @@ export async function getDailyHabits(
       .eq("user_id", userId)
       .eq("local_date", localDate)
       .maybeSingle(),
+    getDailyPlanSkips(userId, localDate),
   ]);
 
   const habits = habitsRes.data ?? [];
+  const skipKeys = skippedKeysRes;
   const checks = checksRes.data ?? [];
   const shakeBatches = await getGorShakeBatches(
     supabase,
@@ -632,7 +704,8 @@ export async function getDailyHabits(
         progress,
       };
     }
-    const hidden = visibility ? hiddenPartKeys(habit, visibility) : [];
+    const visibilityHidden = visibility ? hiddenPartKeys(habit, visibility) : [];
+    const hidden = scoringHiddenParts(habit, visibilityHidden, skipKeys);
     if (habit.kind === "meal") {
       const mealsLogged = [...mealLoggedKeys].filter(
         (key) => !hidden.includes(key),
@@ -671,10 +744,11 @@ export async function getDailyHabits(
       };
     }
     if (habit.kind === "steps") {
+      const skipped = isHabitSkipped(habit, skipKeys) && activityRes.data?.steps == null;
       const progress = stepsGoal > 0 ? steps / stepsGoal : 0;
       return {
         ...habit,
-        status: isFuture ? null : numericGoalStatus(steps, stepsGoal),
+        status: isFuture || skipped ? null : numericGoalStatus(steps, stepsGoal),
         note: null,
         metricValue: steps,
         metricGoal: stepsGoal,
@@ -682,13 +756,17 @@ export async function getDailyHabits(
       };
     }
     if (habit.kind === "activity_hours") {
+      const skipped =
+        isHabitSkipped(habit, skipKeys) &&
+        activityRes.data?.activity_hours == null;
       const progress =
         activityHoursGoal > 0 ? activityHours / activityHoursGoal : 0;
       return {
         ...habit,
-        status: isFuture
-          ? null
-          : numericGoalStatus(activityHours, activityHoursGoal),
+        status:
+          isFuture || skipped
+            ? null
+            : numericGoalStatus(activityHours, activityHoursGoal),
         note: null,
         metricValue: activityHours,
         metricGoal: activityHoursGoal,
@@ -696,17 +774,23 @@ export async function getDailyHabits(
       };
     }
     if (habit.kind === "media") {
+      const hasMedia =
+        mediaDayLogs.length > 0 ||
+        (mediaOtherRes.data?.length ?? 0) > 0 ||
+        (liveAttendedRes.data ?? []).some((row) => row.kind === "cinema");
+      const skipped = isHabitSkipped(habit, skipKeys) && !hasMedia;
       return {
         ...habit,
-        status: isFuture
-          ? null
-          : mediaStatusFor(
-              mediaDayLogs,
-              isFuture,
-              mediaOtherRes.data?.length ?? 0,
-              (liveAttendedRes.data ?? []).filter((row) => row.kind === "cinema")
-                .length,
-            ),
+        status:
+          isFuture || skipped
+            ? null
+            : mediaStatusFor(
+                mediaDayLogs,
+                isFuture,
+                mediaOtherRes.data?.length ?? 0,
+                (liveAttendedRes.data ?? []).filter((row) => row.kind === "cinema")
+                  .length,
+              ),
         note: null,
       };
     }
@@ -751,19 +835,22 @@ export async function getDailyHabits(
       };
     }
     const c = checkByHabit.get(habit.id);
+    const skipped = skipKeys.has(`habit:${habit.id}`) && c?.status !== "yes";
     return {
       ...habit,
-      status: c?.status ?? null,
+      status: skipped ? null : (c?.status ?? null),
       note: c?.note ?? null,
       quantity: c?.quantity ?? null,
       shakeBatches: habit.key === "gor_shake" ? shakeBatches : undefined,
     };
   })
-    .filter((habit) =>
-      habitOccursOnDate(habit, localDate, {
-        shakeCompleted: habit.status != null,
-        shakeBatches: habit.shakeBatches,
-      }),
+    .filter(
+      (habit) =>
+        skipKeys.has(`habit:${habit.id}`) ||
+        habitOccursOnDate(habit, localDate, {
+          shakeCompleted: habit.status != null,
+          shakeBatches: habit.shakeBatches,
+        }),
     );
 }
 
@@ -865,6 +952,10 @@ export interface MonthDay {
   hiddenHabitIds: string[];
   /** Habit id → part keys hidden that day (shake, breakfast, …). */
   hiddenParts: Record<string, string[]>;
+  /** Habits struck through on Dagens plan that day. */
+  skippedHabitIds: string[];
+  /** Habit id → part keys struck through that day. */
+  skippedParts: Record<string, string[]>;
   /** Selected mood for the day, when logged. */
   mood: MoodKey | null;
   /** Optional comment on the day's mood. */
@@ -921,6 +1012,7 @@ export async function getMonthSummary(
     mediaOtherRes,
     liveAttendedRes,
     smokeFreeRes,
+    skipsRes,
   ] = await Promise.all([
     supabase
       .from("habits")
@@ -1009,9 +1101,11 @@ export async function getMonthSummary(
       .eq("user_id", userId)
       .gte("local_date", startISO)
       .lte("local_date", endISO),
+    getDailyPlanSkipsInRange(userId, startISO, endISO),
   ]);
 
   const habits = (habitsRes.data ?? []).map(rowToHabit);
+  const skipsByDate = skipKeysByDate(skipsRes);
   const shakeBatches = await getGorShakeBatches(
     supabase,
     userId,
@@ -1148,7 +1242,10 @@ export async function getMonthSummary(
     const statuses: Record<string, HabitStatus | null> = {};
     const hiddenHabitIds: string[] = [];
     const hiddenParts: Record<string, string[]> = {};
+    const skippedHabitIds: string[] = [];
+    const skippedParts: Record<string, string[]> = {};
     const visibility = dayContexts.get(date);
+    const skipKeys = skipsByDate.get(date) ?? new Set<string>();
 
     for (const h of habits) {
       if (visibility && !habitVisibleOnDay(h, visibility)) {
@@ -1165,22 +1262,34 @@ export async function getMonthSummary(
         statuses[h.id] = null;
         continue;
       }
-      const hidden = visibility ? hiddenPartKeys(h, visibility) : [];
+      const visibilityHidden = visibility ? hiddenPartKeys(h, visibility) : [];
+      const skipped = skippedPartKeysForHabit(h, skipKeys);
+      if (skipped.length > 0) skippedParts[h.id] = skipped;
+      if (isHabitSkipped(h, skipKeys) && !habitLoggedDespiteSkip(h, date, {
+        stepsByDate,
+        activityHoursByDate,
+        mediaLogByDate,
+        mediaOtherCountByDate,
+        cinemaCountByDate,
+      })) {
+        hiddenHabitIds.push(h.id);
+        skippedHabitIds.push(h.id);
+        statuses[h.id] = null;
+        continue;
+      }
+      const hidden = scoringHiddenParts(h, visibilityHidden, skipKeys);
       if (
-        hidden.length > 0 &&
-        hidden.length === habitVisibilityParts(h).length
+        visibilityHidden.length > 0 &&
+        visibilityHidden.length === habitVisibilityParts(h).length
       ) {
         hiddenHabitIds.push(h.id);
         statuses[h.id] = null;
         continue;
       }
-      if (hidden.length > 0) hiddenParts[h.id] = hidden;
-      if (
-        h.kind === "intake" &&
-        applicableIntakeKinds(date).filter((kind) => !hidden.includes(kind))
-          .length === 0
-      ) {
+      if (visibilityHidden.length > 0) hiddenParts[h.id] = visibilityHidden;
+      if (allHabitPartsSkipped(h, hidden, date)) {
         hiddenHabitIds.push(h.id);
+        skippedHabitIds.push(h.id);
         statuses[h.id] = null;
         continue;
       }
@@ -1210,7 +1319,7 @@ export async function getMonthSummary(
         } else if (h.kind === "mobile_games") {
           const games = mobileGamesByDate.get(date);
           const visibleGames = MOBILE_GAME_STEPS.map((step) => step.key).filter(
-            (key) => !hidden.includes(key),
+            (key) => !visibilityHidden.includes(key),
           );
           status = games
             ? mobileGamesStatusForVisible(
@@ -1221,7 +1330,7 @@ export async function getMonthSummary(
         } else if (h.kind === "smoke_free") {
           const smoke = smokeFreeByDate.get(date);
           const visibleSmoke = SMOKE_FREE_SUBSTANCES.map((item) => item.key).filter(
-            (key) => !hidden.includes(key),
+            (key) => !visibilityHidden.includes(key),
           );
           status = smoke ? smokeStatusForVisible(smoke, visibleSmoke) : null;
         } else if (h.kind === "mood") {
@@ -1262,6 +1371,8 @@ export async function getMonthSummary(
       statuses,
       hiddenHabitIds,
       hiddenParts,
+      skippedHabitIds,
+      skippedParts,
       mood: isFuture ? null : (moodByDate.get(date) ?? null),
       moodNote: isFuture ? null : (moodNoteByDate.get(date) ?? null),
       details: {
@@ -1322,6 +1433,10 @@ export interface WeekHabitDay {
   hiddenHabitIds: string[];
   /** Habit id → part keys hidden that day (shake, breakfast, …). */
   hiddenParts: Record<string, string[]>;
+  /** Habits struck through on Dagens plan that day. */
+  skippedHabitIds: string[];
+  /** Habit id → part keys struck through that day. */
+  skippedParts: Record<string, string[]>;
   /** Water row hidden for the same reason. Water is not in `habits`. */
   hideWater: boolean;
   /** Selected mood for the day, when logged. */
@@ -1368,6 +1483,7 @@ export async function getWeekHabitSummary(
     mediaOtherRes,
     liveAttendedWeekRes,
     smokeFreeRes,
+    skipsRes,
   ] = await Promise.all([
     supabase
       .from("habits")
@@ -1456,9 +1572,11 @@ export async function getWeekHabitSummary(
       .eq("user_id", userId)
       .gte("local_date", weekStart)
       .lte("local_date", weekEnd),
+    getDailyPlanSkipsInRange(userId, weekStart, weekEnd),
   ]);
 
   const allHabits = (habitsRes.data ?? []).map(rowToHabit);
+  const skipsByDate = skipKeysByDate(skipsRes);
   const habits = filterWeekProgressHabits(allHabits);
   const shakeBatches = await getGorShakeBatches(
     supabase,
@@ -1593,7 +1711,10 @@ export async function getWeekHabitSummary(
     const statuses: Record<string, HabitStatus | null> = {};
     const hiddenHabitIds: string[] = [];
     const hiddenParts: Record<string, string[]> = {};
+    const skippedHabitIds: string[] = [];
+    const skippedParts: Record<string, string[]> = {};
     const visibility = dayContexts.get(date);
+    const skipKeys = skipsByDate.get(date) ?? new Set<string>();
 
     for (const h of habits) {
       if (visibility && !habitVisibleOnDay(h, visibility)) {
@@ -1610,22 +1731,34 @@ export async function getWeekHabitSummary(
         statuses[h.id] = null;
         continue;
       }
-      const hidden = visibility ? hiddenPartKeys(h, visibility) : [];
+      const visibilityHidden = visibility ? hiddenPartKeys(h, visibility) : [];
+      const skipped = skippedPartKeysForHabit(h, skipKeys);
+      if (skipped.length > 0) skippedParts[h.id] = skipped;
+      if (isHabitSkipped(h, skipKeys) && !habitLoggedDespiteSkip(h, date, {
+        stepsByDate,
+        activityHoursByDate,
+        mediaLogByDate,
+        mediaOtherCountByDate,
+        cinemaCountByDate,
+      })) {
+        hiddenHabitIds.push(h.id);
+        skippedHabitIds.push(h.id);
+        statuses[h.id] = null;
+        continue;
+      }
+      const hidden = scoringHiddenParts(h, visibilityHidden, skipKeys);
       if (
-        hidden.length > 0 &&
-        hidden.length === habitVisibilityParts(h).length
+        visibilityHidden.length > 0 &&
+        visibilityHidden.length === habitVisibilityParts(h).length
       ) {
         hiddenHabitIds.push(h.id);
         statuses[h.id] = null;
         continue;
       }
-      if (hidden.length > 0) hiddenParts[h.id] = hidden;
-      if (
-        h.kind === "intake" &&
-        applicableIntakeKinds(date).filter((kind) => !hidden.includes(kind))
-          .length === 0
-      ) {
+      if (visibilityHidden.length > 0) hiddenParts[h.id] = visibilityHidden;
+      if (allHabitPartsSkipped(h, hidden, date)) {
         hiddenHabitIds.push(h.id);
+        skippedHabitIds.push(h.id);
         statuses[h.id] = null;
         continue;
       }
@@ -1655,7 +1788,7 @@ export async function getWeekHabitSummary(
         } else if (h.kind === "mobile_games") {
           const games = mobileGamesByDate.get(date);
           const visibleGames = MOBILE_GAME_STEPS.map((step) => step.key).filter(
-            (key) => !hidden.includes(key),
+            (key) => !visibilityHidden.includes(key),
           );
           status = games
             ? mobileGamesStatusForVisible(
@@ -1666,7 +1799,7 @@ export async function getWeekHabitSummary(
         } else if (h.kind === "smoke_free") {
           const smoke = smokeFreeByDate.get(date);
           const visibleSmoke = SMOKE_FREE_SUBSTANCES.map((item) => item.key).filter(
-            (key) => !hidden.includes(key),
+            (key) => !visibilityHidden.includes(key),
           );
           status = smoke ? smokeStatusForVisible(smoke, visibleSmoke) : null;
         } else if (h.kind === "mood") {
@@ -1711,6 +1844,8 @@ export async function getWeekHabitSummary(
       statuses,
       hiddenHabitIds,
       hiddenParts,
+      skippedHabitIds,
+      skippedParts,
       hideWater: Boolean(
         waterHabit && visibility && !habitVisibleOnDay(waterHabit, visibility),
       ),

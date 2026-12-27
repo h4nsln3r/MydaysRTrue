@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useState, useTransition, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   clearMealAction,
@@ -10,8 +17,12 @@ import {
   saveMealPlanAction,
   saveSnackAction,
   setHabitStatusAction,
-  skipGorShakeDayAction,
 } from "@/app/(app)/actions";
+import {
+  skipDayPlanItemAction,
+  unskipDayPlanItemAction,
+} from "@/app/(app)/day-plan-actions";
+import { isSkippableDayPlanKey } from "@/lib/day-plan-skips";
 import {
   clearIntakeAction,
   saveIntakeAction,
@@ -92,6 +103,13 @@ function sortableShellProps(props: PlanSortableProps) {
   };
 }
 
+const PlanSkipContext = createContext<{
+  date: string;
+  onError: (msg: string | null) => void;
+  onPendingKey: (active: boolean) => void;
+  onDone: () => void;
+} | null>(null);
+
 interface DailyRowProps extends PlanSortableProps {
   item: DayPlanItem;
   date: string;
@@ -108,6 +126,20 @@ interface DailyRowProps extends PlanSortableProps {
 }
 
 export function DayPlanDailyRow(props: DailyRowProps) {
+  const skipApi = {
+    date: props.date,
+    onError: props.onError,
+    onPendingKey: props.onPendingKey,
+    onDone: props.onDone,
+  };
+  return (
+    <PlanSkipContext.Provider value={skipApi}>
+      <DayPlanDailyRowInner {...props} />
+    </PlanSkipContext.Provider>
+  );
+}
+
+function DayPlanDailyRowInner(props: DailyRowProps) {
   switch (props.item.kind) {
     case "meal":
       return <MealPlanRow {...props} item={props.item} />;
@@ -129,6 +161,52 @@ export function DayPlanDailyRow(props: DailyRowProps) {
     default:
       return null;
   }
+}
+
+function PlanSkipActions({
+  item,
+  done,
+  pending,
+}: {
+  item: DayPlanItem;
+  done: boolean;
+  pending: boolean;
+}) {
+  const skipApi = useContext(PlanSkipContext);
+  const [, startTransition] = useTransition();
+  if (!skipApi || done || !isSkippableDayPlanKey(item.itemKey)) return null;
+
+  const run = (skipped: boolean) => {
+    skipApi.onError(null);
+    skipApi.onPendingKey(true);
+    startTransition(async () => {
+      const res = skipped
+        ? await unskipDayPlanItemAction({
+            localDate: skipApi.date,
+            itemKey: item.itemKey,
+          })
+        : await skipDayPlanItemAction({
+            localDate: skipApi.date,
+            itemKey: item.itemKey,
+          });
+      if (!res.ok) {
+        skipApi.onError(res.error ?? "Kunde inte uppdatera.");
+      }
+      skipApi.onPendingKey(false);
+      skipApi.onDone();
+    });
+  };
+
+  return (
+    <button
+      type="button"
+      className={styles.undoBtn}
+      onClick={() => run(item.skipped)}
+      disabled={pending}
+    >
+      {item.skipped ? "Ångra strykning" : "Stryk"}
+    </button>
+  );
 }
 
 interface ShellProps extends PlanSortableProps {
@@ -165,10 +243,13 @@ function PlanRowShell({
   sortableStyle,
   children,
 }: ShellProps) {
-  const locked = planningMode && !expandInPlanning;
+  const skipped = item.skipped && !done;
+  const locked =
+    planningMode && !expandInPlanning && !isSkippableDayPlanKey(item.itemKey);
   const accent = dayPlanItemAccent(item);
   const icon = dayPlanItemIcon(item);
   const label = dayPlanItemLabel(item);
+  const shownDetail = skipped ? (detail ?? "Struken") : detail;
 
   return (
     <li
@@ -178,6 +259,7 @@ function PlanRowShell({
         styles.task,
         styles.taskDraggable,
         done ? styles.taskDone : "",
+        skipped ? styles.taskSkipped : "",
         busy ? styles.taskBusy : "",
         !expanded && titleExtra ? styles.taskWithCookMark : "",
       ]
@@ -192,10 +274,14 @@ function PlanRowShell({
       </span>
       <button
         type="button"
-        className={[styles.checkBtn, done ? styles.checkBtnDone : ""]
+        className={[
+          styles.checkBtn,
+          done ? styles.checkBtnDone : "",
+          skipped ? styles.checkBtnSkipped : "",
+        ]
           .filter(Boolean)
           .join(" ")}
-        aria-label={locked ? undefined : done ? "Klart" : "Logga"}
+        aria-label={locked ? undefined : done ? "Klart" : skipped ? "Struken" : "Logga"}
         onClick={locked ? undefined : onToggleExpand}
         disabled={pending || locked}
       >
@@ -207,6 +293,15 @@ function PlanRowShell({
               strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
+            />
+          </svg>
+        ) : skipped ? (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden>
+            <path
+              d="M6 6l12 12M18 6 6 18"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
             />
           </svg>
         ) : (
@@ -223,7 +318,7 @@ function PlanRowShell({
       >
         <span className={styles.taskMeta}>
           <span className={styles.taskTitle}>{label}</span>
-          {detail ? <span className={styles.taskDetail}>{detail}</span> : null}
+          {shownDetail ? <span className={styles.taskDetail}>{shownDetail}</span> : null}
         </span>
         {locked ? null : (
           <span
@@ -238,7 +333,10 @@ function PlanRowShell({
       </button>
 
       {!locked && expanded ? (
-        <div className={styles.taskActions}>{children}</div>
+        <div className={styles.taskActions}>
+          {children}
+          <PlanSkipActions item={item} done={done} pending={pending} />
+        </div>
       ) : null}
     </li>
   );
@@ -1224,20 +1322,6 @@ function HabitPlanRow(
     });
   };
 
-  const skipToday = () => {
-    onError(null);
-    onPendingKey(true);
-    startTransition(async () => {
-      const res = await skipGorShakeDayAction({
-        habitId: item.id,
-        localDate: date,
-      });
-      if (!res.ok) onError(res.error ?? "Kunde inte ta bort från dagen.");
-      onPendingKey(false);
-      onDone();
-    });
-  };
-
   return (
     <PlanRowShell
       item={item}
@@ -1331,16 +1415,6 @@ function HabitPlanRow(
           </button>
         </>
       )}
-      {isShake && !done ? (
-        <button
-          type="button"
-          className={styles.undoBtn}
-          onClick={skipToday}
-          disabled={pending}
-        >
-          Ta bort från dagen
-        </button>
-      ) : null}
     </PlanRowShell>
   );
 }

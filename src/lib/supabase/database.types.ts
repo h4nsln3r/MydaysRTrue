@@ -898,6 +898,27 @@ export interface Database {
         };
         Relationships: [];
       };
+      daily_plan_skips: {
+        Row: {
+          user_id: string;
+          local_date: string;
+          item_key: string;
+          skipped_at: string;
+        };
+        Insert: {
+          user_id: string;
+          local_date: string;
+          item_key: string;
+          skipped_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          local_date?: string;
+          item_key?: string;
+          skipped_at?: string;
+        };
+        Relationships: [];
+      };
       daily_plan_orders: {
         Row: {
           user_id: string;

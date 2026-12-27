@@ -118,7 +118,7 @@ const INTAKE_SUB_ORDER: Record<IntakeKind, number> = {
 /** Steps & activity default to the end of the day. */
 const END_OF_DAY_BASE = 900_000;
 
-export type DayPlanItem =
+type DayPlanItemCore =
   | {
       kind: "task";
       id: string;
@@ -294,6 +294,8 @@ export type DayPlanItem =
       trip: TripDayContext;
     };
 
+export type DayPlanItem = DayPlanItemCore & { skipped: boolean };
+
 export interface DayPlanInput {
   date: string;
   tasks: WeeklyTaskForWeek[];
@@ -320,6 +322,7 @@ export interface DayPlanInput {
   liveEvents?: DailyLiveEventsContext;
   tripDay?: TripDayContext | null;
   savedOrder?: Map<string, number>;
+  skippedKeys?: ReadonlySet<string>;
 }
 
 interface HabitSortSlots {
@@ -401,7 +404,10 @@ export function dayPlanItemKey(item: Pick<DayPlanItem, "kind" | "id">): string {
   return `${item.kind}:${item.id}`;
 }
 
-function assignDefaultSortOrders(items: DayPlanItem[], slots: HabitSortSlots): void {
+function assignDefaultSortOrders(
+  items: DayPlanItemCore[],
+  slots: HabitSortSlots,
+): void {
   for (const item of items) {
     switch (item.kind) {
       case "task":
@@ -474,7 +480,10 @@ function assignDefaultSortOrders(items: DayPlanItem[], slots: HabitSortSlots): v
   }
 }
 
-function applySavedOrder(items: DayPlanItem[], savedOrder: Map<string, number>): void {
+function applySavedOrder(
+  items: DayPlanItemCore[],
+  savedOrder: Map<string, number>,
+): void {
   const maxSaved = savedOrder.size
     ? Math.max(...savedOrder.values())
     : -1;
@@ -486,10 +495,21 @@ function applySavedOrder(items: DayPlanItem[], savedOrder: Map<string, number>):
   }
 }
 
+function withSkipFlags(
+  items: DayPlanItemCore[],
+  skippedKeys: ReadonlySet<string> | undefined,
+): DayPlanItem[] {
+  return items.map((item) => ({
+    ...item,
+    skipped: Boolean(skippedKeys?.has(item.itemKey) && !item.doneAt),
+  }));
+}
+
 /** Build all Dagens plan rows for one day. */
 export function buildDayPlanItems(input: DayPlanInput): DayPlanItem[] {
-  const items: DayPlanItem[] = [];
+  const items: DayPlanItemCore[] = [];
   const onLeave = input.onLeave === true;
+  const skippedKeys = input.skippedKeys;
   const visibility = habitDayContext({
     localDate: input.date,
     leaveKind: input.leaveKind ?? null,
@@ -500,8 +520,10 @@ export function buildDayPlanItems(input: DayPlanInput): DayPlanItem[] {
       shakeCompleted: h.status != null,
       shakeBatches: h.shakeBatches,
     });
-    if (!occurs) return false;
+    const skippedHabit = skippedKeys?.has(`habit:${h.id}`) === true;
+    if (!occurs && !skippedHabit) return false;
     if (habitVisibleOnDay(h, visibility)) return true;
+    if (skippedHabit) return true;
     return h.key === "gor_shake" && h.shakePlacedOn === input.date;
   });
   const enabledKinds = new Set(planHabits.map((h) => h.kind));
@@ -766,7 +788,7 @@ export function buildDayPlanItems(input: DayPlanInput): DayPlanItem[] {
     });
   }
 
-  return sortDayPlanItems(items);
+  return sortDayPlanItems(withSkipFlags(items, skippedKeys));
 }
 
 /** Pending items keep plan order; completed sink to the bottom in check-off order. */

@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { getBathingSessionsForDate } from "@/lib/bathing.server";
 import { getCardioSessionsForDate } from "@/lib/cardio.server";
-import { getDailyPlanOrder } from "@/lib/day-plan.server";
+import { getDailyPlanOrder, getDailyPlanSkips } from "@/lib/day-plan.server";
 import { getGymSessionsForDate } from "@/lib/gym.server";
 import {
   getDailyActivityLog,
@@ -59,6 +59,7 @@ export const getCachedWorkDailyLog = cache(getWorkDailyLog);
 export const getCachedDailyMedia = cache(getDailyMedia);
 export const getCachedDailyLiveEvents = cache(getDailyLiveEvents);
 export const getCachedDailyPlanOrder = cache(getDailyPlanOrder);
+export const getCachedDailyPlanSkips = cache(getDailyPlanSkips);
 
 /**
  * Trackers, journal and water wait on this so their queries start only after

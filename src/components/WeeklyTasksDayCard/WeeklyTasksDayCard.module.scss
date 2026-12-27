@@ -412,6 +412,22 @@
         $color-ink-soft;
 }
 
+.taskSkipped {
+    opacity: 0.78;
+}
+
+.taskSkipped .taskTitle,
+.taskSkipped .taskDetail {
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+    color: $color-fog;
+}
+
+.checkBtnSkipped {
+    color: $color-fog;
+    border-color: $color-line;
+}
+
 .taskOverdue {
     border-left-color: $color-warning;
     background:

@@ -16,6 +16,7 @@ import {
   getCachedDailyMealPlans,
   getCachedDailyMedia,
   getCachedDailyPlanOrder,
+  getCachedDailyPlanSkips,
   getCachedDailySnacks,
   getCachedDayPlanSettings,
   getCachedGymSessionsForDate,
@@ -105,6 +106,7 @@ async function renderDayActivities({ date, today, upcoming = false }: Props) {
     work,
     leave,
     savedOrder,
+    skippedKeys,
   ] = await Promise.all([
     getCachedDailyHabits(user.id, date),
     getCachedDailyMeals(user.id, date),
@@ -125,6 +127,7 @@ async function renderDayActivities({ date, today, upcoming = false }: Props) {
     getCachedWorkDailyLog(user.id, date),
     getCachedLeaveDayContext(user.id, date),
     getCachedDailyPlanOrder(user.id, date),
+    getCachedDailyPlanSkips(user.id, date),
   ]);
 
   const { onLeave, leaveKind, tripDay } = leave;
@@ -157,6 +160,7 @@ async function renderDayActivities({ date, today, upcoming = false }: Props) {
         media={media}
         liveEvents={liveEvents}
         savedOrder={savedOrder}
+        skippedKeys={skippedKeys}
         categories={weeklyTasksDay.categories}
         addableTasks={weeklyTasksDay.addableTasks}
         date={date}

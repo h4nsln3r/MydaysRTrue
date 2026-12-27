@@ -156,10 +156,10 @@ export function DayActivityRow(props: Props) {
       <MediaPlanRow
         item={item}
         date={date}
-        expanded={planningMode ? false : props.expanded}
+        expanded={props.expanded}
         busy={props.busy}
         pending={props.pending}
-        onToggleExpand={planningMode ? () => {} : props.onToggleExpand}
+        onToggleExpand={props.onToggleExpand}
         onError={props.onError}
         onPendingKey={(active) =>
           props.onPendingId(active ? item.itemKey : null)
@@ -174,7 +174,7 @@ export function DayActivityRow(props: Props) {
   }
 
   if (DAILY_KINDS.has(item.kind)) {
-    const planLocked = planningMode && item.kind !== "meal";
+    const planLocked = planningMode && !DAILY_KINDS.has(item.kind);
     return (
       <DayPlanDailyRow
         item={item}

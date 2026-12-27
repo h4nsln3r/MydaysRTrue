@@ -110,6 +110,7 @@ interface Props {
   liveEvents?: DailyLiveEventsContext;
   tripDay?: TripDayContext | null;
   savedOrder: Map<string, number>;
+  skippedKeys?: ReadonlySet<string>;
   categories: TaskCategory[];
   /** Repeatable week-plan tasks the plus button can drop on this day. */
   addableTasks?: WeeklyTaskForWeek[];
@@ -152,6 +153,7 @@ export function DayActivitiesCard({
   liveEvents,
   tripDay = null,
   savedOrder,
+  skippedKeys,
   categories,
   addableTasks = [],
   quickAddSources,
@@ -204,6 +206,7 @@ export function DayActivitiesCard({
         liveEvents,
         tripDay,
         savedOrder,
+        skippedKeys,
       }),
     [
       planDate,
@@ -229,6 +232,7 @@ export function DayActivitiesCard({
       liveEvents,
       tripDay,
       savedOrder,
+      skippedKeys,
     ],
   );
 
@@ -290,7 +294,8 @@ export function DayActivitiesCard({
     planningMode,
   });
 
-  const doneCount = localItems.filter((i) => i.doneAt).length;
+  const countedItems = localItems.filter((i) => !i.skipped);
+  const doneCount = countedItems.filter((i) => i.doneAt).length;
   const itemKeys = localItems.map((i) => i.itemKey);
 
   const addWeekday =
@@ -449,8 +454,10 @@ export function DayActivitiesCard({
     <span
       className={[
         styles.counter,
-        doneCount === localItems.length ? styles.counterDone : "",
-        doneCount > 0 && doneCount < localItems.length
+        countedItems.length > 0 && doneCount === countedItems.length
+          ? styles.counterDone
+          : "",
+        doneCount > 0 && doneCount < countedItems.length
           ? styles.counterPartial
           : "",
       ]
@@ -458,7 +465,7 @@ export function DayActivitiesCard({
         .join(" ")}
     >
       <span className={styles.counterBig}>{doneCount}</span>
-      <span className={styles.counterSlash}>/ {localItems.length}</span>
+      <span className={styles.counterSlash}>/ {countedItems.length}</span>
     </span>
   ) : null;
 

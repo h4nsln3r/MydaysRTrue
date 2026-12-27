@@ -157,6 +157,8 @@ function withExceedTitle(title: string, exceeded: boolean): string {
 function formatMealsDayHover(
   day: WeekDay,
   mealDay: WeekMealsSummary["days"][number] | undefined,
+  habitDay: WeekHabitSummary["days"][number] | undefined,
+  habitId: string,
 ): string {
   if (day.isFuture) return "Kommande";
   const nutrition = dayFoodTotals(mealDay?.meals, mealDay?.snacks);
@@ -168,10 +170,14 @@ function formatMealsDayHover(
         : nutrition.label
       : null,
     ...MEAL_ORDER.map((key) =>
-      formatMealHover(MEAL_LABEL_SV[key], mealDay?.meals[key] ?? null, false),
+      partSkipped(habitDay, habitId, key)
+        ? `${MEAL_LABEL_SV[key]}: Struken`
+        : formatMealHover(MEAL_LABEL_SV[key], mealDay?.meals[key] ?? null, false),
     ),
     ...SNACK_SLOTS.map((slot) =>
-      formatSnackHover(slot, mealDay?.snacks[slot] ?? null, false),
+      partSkipped(habitDay, habitId, String(slot))
+        ? `${SNACK_LABEL[slot]}: Struken`
+        : formatSnackHover(slot, mealDay?.snacks[slot] ?? null, false),
     ),
   ]
     .filter(Boolean)
@@ -387,6 +393,13 @@ export function WeekDailyHabitRows({
             }
             renderSummary={(d) => {
               const habitDay = habitDayByDate.get(d.date);
+              if (habitDay?.skippedHabitIds.includes(habit.id)) {
+                return {
+                  status: null,
+                  off: true,
+                  title: `${habit.label}, ${formatDayShort(d.date)}: Struken`,
+                };
+              }
               if (habitDay?.hiddenHabitIds.includes(habit.id)) {
                 return {
                   status: null,
@@ -420,7 +433,7 @@ export function WeekDailyHabitRows({
                       : false;
               const mealSummary =
                 habit.kind === "meal"
-                  ? formatMealsDayHover(d, mealDay)
+                  ? formatMealsDayHover(d, mealDay, habitDay, habit.id)
                   : null;
               const stepsDetail = habitDay?.details.steps;
               const stepsTitle =
@@ -1086,10 +1099,27 @@ function partHidden(
   return habitDay?.hiddenParts[habitId]?.includes(partKey) ?? false;
 }
 
+function partSkipped(
+  habitDay: WeekHabitSummary["days"][number] | undefined,
+  habitId: string,
+  partKey: string,
+): boolean {
+  return habitDay?.skippedParts[habitId]?.includes(partKey) ?? false;
+}
+
 function hiddenPartCell(label: string): SubRowCellContent {
   return {
     status: null,
     title: `${label}: Visas inte`,
+    countable: false,
+    off: true,
+  };
+}
+
+function skippedPartCell(label: string): SubRowCellContent {
+  return {
+    status: null,
+    title: `${label}: Struken`,
     countable: false,
     off: true,
   };
@@ -1104,6 +1134,9 @@ function subRowsForHabit(habit: Habit): SubRowDef[] {
           icon: MEAL_ICON[mealKey],
           label: MEAL_LABEL_SV[mealKey],
           renderCell: ({ isFuture, mealDay, habitDay }: SubRowCellCtx) => {
+            if (partSkipped(habitDay, habit.id, mealKey)) {
+              return skippedPartCell(MEAL_LABEL_SV[mealKey]);
+            }
             if (partHidden(habitDay, habit.id, mealKey)) {
               return hiddenPartCell(MEAL_LABEL_SV[mealKey]);
             }
@@ -1126,6 +1159,9 @@ function subRowsForHabit(habit: Habit): SubRowDef[] {
           icon: SNACK_ICON[slot],
           label: SNACK_LABEL[slot],
           renderCell: ({ isFuture, mealDay, habitDay }: SubRowCellCtx) => {
+            if (partSkipped(habitDay, habit.id, String(slot))) {
+              return skippedPartCell(SNACK_LABEL[slot]);
+            }
             if (partHidden(habitDay, habit.id, String(slot))) {
               return hiddenPartCell(SNACK_LABEL[slot]);
             }
@@ -1151,6 +1187,9 @@ function subRowsForHabit(habit: Habit): SubRowDef[] {
         icon: INTAKE_ICON[kind],
         label: INTAKE_LABEL[kind],
         renderCell: ({ isFuture, isToday, date, habitDay }) => {
+          if (partSkipped(habitDay, habit.id, kind)) {
+            return skippedPartCell(INTAKE_LABEL[kind]);
+          }
           if (partHidden(habitDay, habit.id, kind)) {
             return hiddenPartCell(INTAKE_LABEL[kind]);
           }

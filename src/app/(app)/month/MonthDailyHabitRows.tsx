@@ -185,12 +185,15 @@ export function MonthDailyHabitRows({
               }
             />
             {days.map((day) => {
+              const skipped = day.skippedHabitIds.includes(habit.id);
               const hidden = day.hiddenHabitIds.includes(habit.id);
               const status = day.statuses[habit.id] ?? null;
               const moodKey = habit.kind === "mood" ? day.mood : null;
               const interactive =
                 canOpenHabit(habit.kind) && !day.isFuture && !hidden;
-              const title = hidden
+              const title = skipped
+                ? `${habit.label}, dag ${day.dayOfMonth}: Struken`
+                : hidden
                 ? `${habit.label}, dag ${day.dayOfMonth}: Visas inte`
                 : `${habit.label}, dag ${day.dayOfMonth}: ${
                     day.isFuture
@@ -526,10 +529,23 @@ function partHidden(day: MonthDay, habitId: string, partKey: string): boolean {
   return day.hiddenParts[habitId]?.includes(partKey) ?? false;
 }
 
+function partSkipped(day: MonthDay, habitId: string, partKey: string): boolean {
+  return day.skippedParts[habitId]?.includes(partKey) ?? false;
+}
+
 function hiddenPartCell(label: string): SubRowCellContent {
   return {
     status: null,
     title: `${label}: Visas inte`,
+    countable: false,
+    off: true,
+  };
+}
+
+function skippedPartCell(label: string): SubRowCellContent {
+  return {
+    status: null,
+    title: `${label}: Struken`,
     countable: false,
     off: true,
   };
@@ -632,6 +648,9 @@ function subRowsForHabit(habit: Habit): SubRowDef[] {
           icon: MEAL_ICON[mealKey],
           label: MEAL_LABEL_SV[mealKey],
           renderCell: ({ isFuture, day, mealDay }: SubRowCellCtx) => {
+            if (partSkipped(day, habit.id, mealKey)) {
+              return skippedPartCell(MEAL_LABEL_SV[mealKey]);
+            }
             if (partHidden(day, habit.id, mealKey)) {
               return hiddenPartCell(MEAL_LABEL_SV[mealKey]);
             }
@@ -652,6 +671,9 @@ function subRowsForHabit(habit: Habit): SubRowDef[] {
           icon: SNACK_ICON[slot],
           label: SNACK_LABEL[slot],
           renderCell: ({ isFuture, day, mealDay }: SubRowCellCtx) => {
+            if (partSkipped(day, habit.id, String(slot))) {
+              return skippedPartCell(SNACK_LABEL[slot]);
+            }
             if (partHidden(day, habit.id, String(slot))) {
               return hiddenPartCell(SNACK_LABEL[slot]);
             }
@@ -675,6 +697,9 @@ function subRowsForHabit(habit: Habit): SubRowDef[] {
         icon: SNACK_ICON[slot],
         label: SNACK_LABEL[slot],
         renderCell: ({ isFuture, day, mealDay }: SubRowCellCtx) => {
+          if (partSkipped(day, habit.id, String(slot))) {
+            return skippedPartCell(SNACK_LABEL[slot]);
+          }
           if (partHidden(day, habit.id, String(slot))) {
             return hiddenPartCell(SNACK_LABEL[slot]);
           }
@@ -697,6 +722,7 @@ function subRowsForHabit(habit: Habit): SubRowDef[] {
         icon: INTAKE_ICON[kind],
         label: INTAKE_LABEL[kind],
         renderCell: ({ isFuture, isToday, date, day }) => {
+          if (partSkipped(day, habit.id, kind)) return skippedPartCell(INTAKE_LABEL[kind]);
           if (partHidden(day, habit.id, kind)) return hiddenPartCell(INTAKE_LABEL[kind]);
           if (isFuture) return { status: null, title: "Kommande" };
           if (!applicableIntakeKinds(date).includes(kind)) {

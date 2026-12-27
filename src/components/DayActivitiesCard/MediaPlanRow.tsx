@@ -2,6 +2,10 @@
 
 import { useTransition } from "react";
 import { setHabitEnabledAction } from "@/app/(app)/actions";
+import {
+  skipDayPlanItemAction,
+  unskipDayPlanItemAction,
+} from "@/app/(app)/day-plan-actions";
 import { MediaDayLogging } from "@/components/MediaDayLogging/MediaDayLogging";
 import { MediaItemReview } from "@/components/MediaItemReview/MediaItemReview";
 import type { DayPlanItem } from "@/lib/day-plan";
@@ -45,13 +49,35 @@ export function MediaPlanRow(props: RowProps) {
     media.otherLogs,
     media.cinemaVisits,
   );
-  const detail = mediaDaySummary(
-    media.loggedToday,
-    media.otherLogs,
-    media.cinemaVisits,
-  );
+  const skipped = item.skipped && !done;
+  const detail = skipped
+    ? "Struken"
+    : mediaDaySummary(
+        media.loggedToday,
+        media.otherLogs,
+        media.cinemaVisits,
+      );
   const yearHref = `/year?y=${media.year}&view=plan`;
   const [, startTransition] = useTransition();
+
+  const toggleSkip = () => {
+    onError(null);
+    onPendingKey(true);
+    startTransition(async () => {
+      const res = skipped
+        ? await unskipDayPlanItemAction({
+            localDate: date,
+            itemKey: item.itemKey,
+          })
+        : await skipDayPlanItemAction({
+            localDate: date,
+            itemKey: item.itemKey,
+          });
+      if (!res.ok) onError(res.error ?? "Kunde inte uppdatera.");
+      onPendingKey(false);
+      onRefresh();
+    });
+  };
 
   const disableHabit = () => {
     if (!item.habitId) return;
@@ -80,6 +106,7 @@ export function MediaPlanRow(props: RowProps) {
         styles.task,
         styles.taskDraggable,
         done ? styles.taskDone : "",
+        skipped ? styles.taskSkipped : "",
         busy ? styles.taskBusy : "",
       ]
         .filter(Boolean)
@@ -92,12 +119,16 @@ export function MediaPlanRow(props: RowProps) {
       </span>
       <button
         type="button"
-        className={[styles.checkBtn, done ? styles.checkBtnDone : ""]
+        className={[
+          styles.checkBtn,
+          done ? styles.checkBtnDone : "",
+          skipped ? styles.checkBtnSkipped : "",
+        ]
           .filter(Boolean)
           .join(" ")}
-        aria-label={planningMode ? undefined : done ? "Klart" : "Logga"}
-        onClick={planningMode ? undefined : onToggleExpand}
-        disabled={pending || planningMode}
+        aria-label={done ? "Klart" : skipped ? "Struken" : "Logga"}
+        onClick={onToggleExpand}
+        disabled={pending}
       >
         {done ? (
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -109,6 +140,15 @@ export function MediaPlanRow(props: RowProps) {
               strokeLinejoin="round"
             />
           </svg>
+        ) : skipped ? (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden>
+            <path
+              d="M6 6l12 12M18 6 6 18"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+          </svg>
         ) : (
           <span aria-hidden />
         )}
@@ -117,16 +157,15 @@ export function MediaPlanRow(props: RowProps) {
       <button
         type="button"
         className={styles.taskBody}
-        onClick={planningMode ? undefined : onToggleExpand}
-        aria-expanded={planningMode ? undefined : expanded}
-        disabled={pending || planningMode}
+        onClick={onToggleExpand}
+        aria-expanded={expanded}
+        disabled={pending}
       >
         <span className={styles.taskMeta}>
           <span className={styles.taskTitle}>{label}</span>
           {detail ? <span className={styles.taskDetail}>{detail}</span> : null}
         </span>
-        {planningMode ? null : (
-          <span
+        <span
             className={[styles.chevron, expanded ? styles.chevronUp : ""]
               .filter(Boolean)
               .join(" ")}
@@ -134,23 +173,24 @@ export function MediaPlanRow(props: RowProps) {
           >
             ▾
           </span>
-        )}
       </button>
 
-      {!planningMode && expanded ? (
+      {expanded ? (
         <div className={styles.taskActions}>
-          <MediaDayLogging
-            date={date}
-            media={media}
-            yearHref={yearHref}
-            variant="plan"
-            pending={pending && busy}
-            onError={onError}
-            onPendingChange={onPendingKey}
-            onDone={onRefresh}
-          />
+          {planningMode ? null : (
+            <MediaDayLogging
+              date={date}
+              media={media}
+              yearHref={yearHref}
+              variant="plan"
+              pending={pending && busy}
+              onError={onError}
+              onPendingChange={onPendingKey}
+              onDone={onRefresh}
+            />
+          )}
 
-          {done
+          {!planningMode && done
             ? media.loggedToday.map(({ item: loggedItem }) =>
                 loggedItem.completed &&
                 loggedItem.rating == null &&
@@ -169,7 +209,18 @@ export function MediaPlanRow(props: RowProps) {
               )
             : null}
 
-          {!done && item.habitId ? (
+          {!done ? (
+            <button
+              type="button"
+              className={styles.undoBtn}
+              onClick={toggleSkip}
+              disabled={pending}
+            >
+              {skipped ? "Ångra strykning" : "Stryk"}
+            </button>
+          ) : null}
+
+          {!planningMode && !done && item.habitId ? (
             <button
               type="button"
               className={mediaStyles.disableBtn}

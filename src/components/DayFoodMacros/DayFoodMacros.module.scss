@@ -1,0 +1,191 @@
+@use "abstracts" as *;
+
+.wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: $space-3;
+}
+
+.launch {
+    align-self: flex-start;
+    margin: 0;
+    padding: 8px 14px;
+    border-radius: $radius-pill;
+    border: 1px solid $color-line;
+    background: $color-ink;
+    color: $color-cream;
+    font-family: $font-sans;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+        color: $color-orange-bright;
+        border-color: $color-orange-bright;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+}
+
+.box {
+    display: flex;
+    flex-direction: column;
+    gap: $space-3;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: $space-3;
+}
+
+.headerText {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.kicker {
+    margin: 0;
+    color: $color-fog;
+    font-family: $font-mono;
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+}
+
+.title {
+    margin: 0;
+    font-family: $font-display;
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: $color-cream;
+}
+
+.closeBtn {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border: 1px solid $color-line;
+    border-radius: $radius-sm;
+    background: $color-ink;
+    color: $color-cream-dim;
+    font-size: 1.35rem;
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover {
+        color: $color-cream;
+        border-color: $color-cream-dim;
+    }
+}
+
+.hint,
+.error {
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.hint {
+    color: $color-cream-dim;
+}
+
+.error {
+    color: $color-danger;
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.row {
+    display: flex;
+    flex-direction: column;
+    gap: $space-2;
+    min-width: 0;
+    padding: $space-3;
+    border: 1px solid $color-line;
+    border-radius: $radius-md;
+    background: $color-ink;
+}
+
+.rowLabel {
+    margin: 0;
+    font-weight: 800;
+    color: $color-cream;
+    font-size: 0.92rem;
+}
+
+.rowDesc {
+    margin: 0;
+    color: $color-cream-dim;
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+}
+
+.fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: $space-2;
+    min-width: 0;
+
+    > * {
+        min-width: 0;
+    }
+
+    input {
+        min-width: 0;
+        width: 100%;
+    }
+}
+
+.note {
+    margin: 0;
+    color: $color-fog;
+    font-size: 0.75rem;
+}
+
+.total {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: $space-3;
+    border-radius: $radius-md;
+    border: 1px solid rgba(255, 122, 26, 0.35);
+    background: rgba(255, 122, 26, 0.08);
+}
+
+.totalLabel {
+    margin: 0;
+    color: $color-fog;
+    font-family: $font-mono;
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+}
+
+.totalValue {
+    margin: 0;
+    color: $color-cream;
+    font-weight: 800;
+}
+
+.footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: $space-2;
+}

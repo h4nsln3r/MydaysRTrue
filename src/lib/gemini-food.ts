@@ -9,11 +9,13 @@ import {
   postGemini,
   type GeminiPayload,
 } from "@/lib/gemini";
+import type { DayFoodEstimateRow } from "@/lib/day-food-macros";
 import { FOOD_CALORIES_MAX, FOOD_PROTEIN_MAX } from "@/lib/meal-log";
 import {
   foodEstimateFromItems,
   type FoodEstimate,
   type SavedFood,
+  type SavedFoodKind,
   parseGeminiItems,
 } from "@/lib/saved-foods";
 
@@ -88,6 +90,128 @@ export async function estimateFoodWithGemini(
   });
   if (!result.ok) return result;
   return { ok: true, estimate: result.value };
+}
+
+export interface DayFoodGeminiMeal {
+  id: string;
+  label: string;
+  description: string;
+  kind: SavedFoodKind;
+}
+
+function dayPromptFor(meals: DayFoodGeminiMeal[], foods: SavedFood[]): string {
+  const lines = meals
+    .map(
+      (meal) =>
+        `- id ${meal.id} | ${meal.label} | ${meal.kind === "shake" ? "shake" : "mat"} | ${meal.description}`,
+    )
+    .join("\n");
+
+  return `Du uppskattar kalorier och protein för alla måltider under en dag.
+Svara bara med JSON:
+{"meals":[{"id":"meal:breakfast","note":"kort mening på svenska","items":[{"name":"ägg","quantity":2,"calories_each":78,"protein_each":6}]}]}
+
+Regler:
+- En post per måltid i listan. id måste vara exakt samma som i listan.
+- calories_each och protein_each är heltal för EN enhet. quantity är hur många.
+- "2 ägg" blir name "ägg", quantity 2, siffror för ett ägg.
+- Dela upp på "och" när det är flera saker.
+- För restaurangmat, använd typiska publicerade värden för just den produkten.
+- För hemlagad mat, uppskatta en normal portion och skriv i note att det är en uppskattning.
+- name är kort, utan antal, på svenska.
+- För frukt och bär är kalorier det viktiga. Protein är ofta lågt, men ska ändå vara ett heltal.
+- För shake, uppskatta den druckna portionen, inte hela satsen.
+- När listan nedan har samma livsmedel, använd de siffrorna exakt.
+
+Kända livsmedel:
+${savedFoodLines(foods)}
+
+Måltider:
+${lines}`;
+}
+
+function parseDayGeminiAnswer(
+  text: string,
+  expectedIds: Set<string>,
+  foods: SavedFood[],
+): DayFoodEstimateRow[] | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.replace(/^```json\s*|\s*```$/g, ""));
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object") return null;
+  const meals = (parsed as { meals?: unknown }).meals;
+  if (!Array.isArray(meals) || meals.length === 0) return null;
+
+  const rows: DayFoodEstimateRow[] = [];
+  const seen = new Set<string>();
+  for (const entry of meals) {
+    if (!entry || typeof entry !== "object") continue;
+    const row = entry as { id?: unknown };
+    const id = typeof row.id === "string" ? row.id.trim() : "";
+    if (!expectedIds.has(id) || seen.has(id)) continue;
+    const items = parseGeminiItems(entry, foods);
+    if (!items) continue;
+    const estimate = foodEstimateFromItems(items.items, "gemini", items.note);
+    if (!estimate) continue;
+    seen.add(id);
+    rows.push({
+      id,
+      calories: estimate.calories,
+      proteinG: estimate.proteinG,
+      note: estimate.note,
+    });
+  }
+  return rows.length > 0 ? rows : null;
+}
+
+export async function estimateDayFoodWithGemini(
+  meals: DayFoodGeminiMeal[],
+  foods: SavedFood[],
+): Promise<{ ok: true; rows: DayFoodEstimateRow[] } | { ok: false; error: string }> {
+  if (meals.length === 0) {
+    return { ok: false, error: "Det finns inga måltider att räkna." };
+  }
+
+  const body = jsonBody(dayPromptFor(meals, foods), {
+    type: "object",
+    properties: {
+      meals: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string" },
+            note: { type: "string" },
+            items: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string" },
+                  quantity: { type: "number" },
+                  calories_each: { type: "integer" },
+                  protein_each: { type: "integer" },
+                },
+                required: ["name", "quantity", "calories_each", "protein_each"],
+              },
+            },
+          },
+          required: ["id", "note", "items"],
+        },
+      },
+    },
+    required: ["meals"],
+  });
+
+  const expectedIds = new Set(meals.map((meal) => meal.id));
+  const result = await completeGeminiValue(body, (text) =>
+    parseDayGeminiAnswer(text, expectedIds, foods),
+  );
+  if (!result.ok) return result;
+  return { ok: true, rows: result.value };
 }
 
 export async function estimateMeasuredIngredient(

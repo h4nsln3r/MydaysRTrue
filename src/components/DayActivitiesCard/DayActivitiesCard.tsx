@@ -420,7 +420,6 @@ export function DayActivitiesCard({
     intake.shake ? { ...intake.shake, label: INTAKE_LABEL.shake } : null,
     intake.fruit ? { ...intake.fruit, label: INTAKE_LABEL.fruit } : null,
   ]);
-
   const showControls =
     addWeekday != null || showSaveSpinner || localItems.length > 0;
 

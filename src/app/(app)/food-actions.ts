@@ -2,11 +2,25 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { estimateFoodWithGemini, estimateMeasuredIngredient } from "@/lib/gemini-food";
+import {
+  collectDayFoodItems,
+  parseDayFoodItemId,
+  type DayFoodEstimateRow,
+  type DayFoodItem,
+} from "@/lib/day-food-macros";
+import {
+  estimateDayFoodWithGemini,
+  estimateFoodWithGemini,
+  estimateMeasuredIngredient,
+} from "@/lib/gemini-food";
+import { getDailyMeals, getDailySnacks } from "@/lib/habits.server";
+import { getDailyIntake } from "@/lib/intake.server";
 import { parseFoodMacros } from "@/lib/meal-log";
 import { parseShakeQuantity } from "@/lib/shake-schedule";
 import {
+  matchSavedFoods,
   normFoodName,
+  shakePortionEstimate,
   type FoodEstimate,
   type SavedFood,
   type SavedFoodKind,
@@ -342,6 +356,197 @@ async function syncShakeTotals(
     .eq("user_id", userId)
     .eq("kind", "shake");
   if (updateError) return { ok: false, error: updateError.message };
+  return { ok: true };
+}
+
+function estimateNoteFromSaved(estimate: FoodEstimate): DayFoodEstimateRow {
+  return {
+    id: "",
+    calories: estimate.calories,
+    proteinG: estimate.proteinG,
+    note: estimate.note,
+  };
+}
+
+async function shakeServingsForDate(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  localDate: string,
+): Promise<number | null> {
+  const { data: habit } = await supabase
+    .from("habits")
+    .select("id, shake_reset_on")
+    .eq("user_id", userId)
+    .eq("key", "gor_shake")
+    .maybeSingle();
+  if (!habit) return null;
+
+  let query = supabase
+    .from("habit_checks")
+    .select("local_date, quantity")
+    .eq("user_id", userId)
+    .eq("habit_id", habit.id)
+    .eq("status", "yes")
+    .not("quantity", "is", null)
+    .lte("local_date", localDate)
+    .order("local_date", { ascending: false })
+    .limit(1);
+  if (habit.shake_reset_on) query = query.gte("local_date", habit.shake_reset_on);
+
+  const { data } = await query;
+  const row = data?.[0];
+  return row ? parseShakeQuantity(row.quantity) : null;
+}
+
+export async function suggestDayFoodMacrosAction(input: {
+  localDate: string;
+}): Promise<
+  | { ok: true; items: DayFoodItem[]; estimates: DayFoodEstimateRow[] }
+  | ActionError
+> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.localDate)) {
+    return { ok: false, error: "Ogiltigt datum." };
+  }
+  const auth = await requireUser();
+  if (!auth.ok) return auth;
+
+  const [meals, snacks, intake, listed] = await Promise.all([
+    getDailyMeals(auth.userId, input.localDate),
+    getDailySnacks(auth.userId, input.localDate),
+    getDailyIntake(auth.userId, input.localDate),
+    listSavedFoodsAction(),
+  ]);
+  if (!listed.ok) return listed;
+
+  const items = collectDayFoodItems(meals, snacks, intake);
+  if (items.length === 0) {
+    return { ok: false, error: "Logga minst en måltid innan du räknar dagen." };
+  }
+
+  const servings = await shakeServingsForDate(
+    auth.supabase,
+    auth.userId,
+    input.localDate,
+  );
+  const estimates: DayFoodEstimateRow[] = [];
+  const pending: DayFoodItem[] = [];
+
+  for (const item of items) {
+    const pool = listed.foods.filter((food) => food.kind === item.foodKind);
+    const match = matchSavedFoods(item.description, pool, item.foodKind);
+    if (match) {
+      const portion =
+        item.foodKind === "shake" ? shakePortionEstimate(match, servings) : match;
+      estimates.push({ ...estimateNoteFromSaved(portion), id: item.id });
+      continue;
+    }
+    pending.push(item);
+  }
+
+  if (pending.length > 0) {
+    const gemini = await estimateDayFoodWithGemini(
+      pending.map((item) => ({
+        id: item.id,
+        label: item.label,
+        description: item.description,
+        kind: item.foodKind,
+      })),
+      listed.foods,
+    );
+    if (!gemini.ok && estimates.length === 0) return gemini;
+    if (gemini.ok) {
+      estimates.push(...gemini.rows);
+    } else if (estimates.length > 0) {
+      return {
+        ok: true,
+        items,
+        estimates,
+      };
+    }
+  }
+
+  if (estimates.length === 0) {
+    return { ok: false, error: "Kunde inte räkna måltiderna. Försök igen." };
+  }
+  return { ok: true, items, estimates };
+}
+
+export async function saveDayFoodMacrosAction(input: {
+  localDate: string;
+  items: Array<{ id: string; calories: number | null; proteinG: number | null }>;
+}): Promise<{ ok: true } | ActionError> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.localDate)) {
+    return { ok: false, error: "Ogiltigt datum." };
+  }
+  if (!Array.isArray(input.items) || input.items.length === 0) {
+    return { ok: false, error: "Det finns inget att spara." };
+  }
+  if (input.items.length > 12) {
+    return { ok: false, error: "För många rader att spara." };
+  }
+
+  const auth = await requireUser();
+  if (!auth.ok) return auth;
+
+  for (const row of input.items) {
+    const parsedId = parseDayFoodItemId(row.id);
+    if (!parsedId) return { ok: false, error: "Ogiltig måltid." };
+    const macros = parseFoodMacros(
+      row.calories == null ? "" : String(row.calories),
+      row.proteinG == null ? "" : String(row.proteinG),
+    );
+    if (!macros.ok) return macros;
+
+    if (parsedId.source === "meal") {
+      const { data, error } = await auth.supabase
+        .from("meal_entries")
+        .update({
+          calories: macros.calories,
+          protein_g: macros.proteinG,
+        })
+        .eq("user_id", auth.userId)
+        .eq("local_date", input.localDate)
+        .eq("meal", parsedId.meal)
+        .select("id")
+        .maybeSingle();
+      if (error) return { ok: false, error: error.message };
+      if (!data) return { ok: false, error: "Måltiden hittades inte." };
+      continue;
+    }
+
+    if (parsedId.source === "snack") {
+      const { data, error } = await auth.supabase
+        .from("snack_checks")
+        .update({
+          calories: macros.calories,
+          protein_g: macros.proteinG,
+        })
+        .eq("user_id", auth.userId)
+        .eq("local_date", input.localDate)
+        .eq("slot", parsedId.slot)
+        .select("slot")
+        .maybeSingle();
+      if (error) return { ok: false, error: error.message };
+      if (!data) return { ok: false, error: "Mellanmålet hittades inte." };
+      continue;
+    }
+
+    const { data, error } = await auth.supabase
+      .from("intake_entries")
+      .update({
+        calories: macros.calories,
+        protein_g: macros.proteinG,
+      })
+      .eq("user_id", auth.userId)
+      .eq("local_date", input.localDate)
+      .eq("kind", parsedId.kind)
+      .select("id")
+      .maybeSingle();
+    if (error) return { ok: false, error: error.message };
+    if (!data) return { ok: false, error: "Raden hittades inte." };
+  }
+
+  refreshFoodPages();
   return { ok: true };
 }
 

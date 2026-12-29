@@ -1,4 +1,5 @@
 import { DailyActivityCard } from "@/components/DailyActivityCard/DailyActivityCard";
+import { DayFoodMacros } from "@/components/DayFoodMacros/DayFoodMacros";
 import { JournalNoteForm } from "@/components/JournalDaySection/JournalNoteForm";
 import { MobileGamesDayCard } from "@/components/MobileGamesDayCard/MobileGamesDayCard";
 import { MoodDayCard } from "@/components/MoodDayCard/MoodDayCard";
@@ -193,6 +194,12 @@ export function DailyTrackersBoard({
   return (
     <div className={styles.stack}>
       {waterHabit ? renderTracker(waterHabit) : null}
+      <DayFoodMacros
+        date={date}
+        meals={meals}
+        snacks={snacks}
+        intake={intake}
+      />
       {showNutrition ? (
         <NutritionBoard
           key="nutrition"

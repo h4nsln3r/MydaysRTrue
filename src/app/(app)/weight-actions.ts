@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { addDaysISO } from "@/lib/date";
 import { createClient } from "@/lib/supabase/server";
 import type { Weekday } from "@/lib/tasks";
@@ -68,7 +68,7 @@ export async function updateWeightDefaultWeekdayAction(
     .eq("id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -97,7 +97,7 @@ export async function setWeightWeekEnabledAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -163,7 +163,7 @@ export async function placeWeightWeekAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -190,7 +190,7 @@ export async function unplaceWeightWeekAction(
     .eq("week_start", weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -237,7 +237,7 @@ export async function saveWeightLogAction(input: {
   );
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -262,6 +262,6 @@ export async function clearWeightLogAction(
     .eq("local_date", localDate);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

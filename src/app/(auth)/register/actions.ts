@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 
 export interface RegisterFormState {
@@ -45,6 +45,6 @@ export async function registerAction(
     };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   redirect("/");
 }

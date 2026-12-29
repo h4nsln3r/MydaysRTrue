@@ -29,7 +29,7 @@ import {
 } from "@/lib/tasks";
 import { createClient } from "@/lib/supabase/server";
 import { prependWeekDaySortOrder } from "@/lib/week-plan-order.server";
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 
 export interface ActionResult {
   ok: boolean;
@@ -206,7 +206,7 @@ async function placeShake(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 

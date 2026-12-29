@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import type { HabitStatus } from "@/lib/habits";
 import type { SmokeFreeSubstance } from "@/lib/smoke-free";
@@ -70,6 +70,6 @@ export async function saveSmokeFreeDailyLogAction(input: {
     if (error) return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

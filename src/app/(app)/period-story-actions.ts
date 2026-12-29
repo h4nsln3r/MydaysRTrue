@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 
 import { todayLocalISO } from "@/lib/date";
 import { isPeriodStoryScope } from "@/lib/period-story";
@@ -70,6 +71,7 @@ async function requireUser(): Promise<
 }
 
 function revalidateStoryPages() {
+  revalidateApp();
   revalidatePath("/week", "page");
   revalidatePath("/month", "page");
   revalidatePath("/year", "page");

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import { addDaysISO, diffDaysISO, isLocalISODate, isoWeekdayFromLocalISO, parseLocalISO, todayLocalISO, weekStartISO } from "@/lib/date";
 import { dateInMonth, monthStartFromDate, weeksInMonth } from "@/lib/monthly-bills";
@@ -331,7 +332,7 @@ export async function createCategoryAction(input: {
     return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -384,7 +385,7 @@ export async function updateCategoryAction(input: {
     return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -405,7 +406,7 @@ export async function deleteCategoryAction(id: string): Promise<ActionResult> {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -471,7 +472,7 @@ export async function createWeeklyTaskAction(input: {
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -568,7 +569,7 @@ export async function createOneOffWeeklyTaskAction(input: {
     await prependDailyPlanItem(user.id, localDate, `task:${placement.id}`);
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -854,7 +855,7 @@ export async function updateWeeklyTaskAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -888,7 +889,7 @@ export async function setWeeklyTaskEnabledAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -907,7 +908,7 @@ export async function archiveWeeklyTaskAction(id: string): Promise<ActionResult>
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1007,7 +1008,7 @@ export async function placeWeeklyTaskAction(input: {
 
   await adoptOneOffWeek(supabase, user.id, input.taskId, input.weekStart);
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1131,7 +1132,7 @@ export async function addWeeklyTaskPlacementAction(input: {
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1185,7 +1186,7 @@ export async function moveWeeklyTaskPlacementAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1213,7 +1214,7 @@ export async function deleteWeeklyTaskPlacementAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1257,7 +1258,7 @@ export async function reorderWeeklyDayTasksAction(input: {
     if (error) return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1354,7 +1355,7 @@ export async function setWeeklyTaskOnHoldAction(input: {
     await adoptOneOffWeek(supabase, user.id, input.taskId, input.weekStart);
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1383,7 +1384,7 @@ export async function unplaceWeeklyTaskAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1417,7 +1418,7 @@ export async function updateWeeklyPlacementNoteAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1591,7 +1592,7 @@ export async function updateWeeklyTaskPlanAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1718,7 +1719,7 @@ export async function addMusicActivityTodoAction(input: {
     return { ok: false, error: error?.message ?? "Kunde inte lägga till." };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true, id: data.id };
 }
 
@@ -1742,7 +1743,7 @@ export async function deleteMusicActivityTodoAction(input: {
     .is("done_at", null);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1772,7 +1773,7 @@ export async function updateMusicActivityTodoAction(input: {
   if (error) return { ok: false, error: error.message };
   if (!data) return { ok: false, error: "Uppgiften kan inte ändras." };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1926,7 +1927,7 @@ export async function addHomeProjectTodoAction(input: {
     return { ok: false, error: error?.message ?? "Kunde inte lägga till." };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true, id: data.id };
 }
 
@@ -1950,7 +1951,7 @@ export async function deleteHomeProjectTodoAction(input: {
     .is("done_at", null);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1980,7 +1981,7 @@ export async function updateHomeProjectTodoAction(input: {
   if (error) return { ok: false, error: error.message };
   if (!data) return { ok: false, error: "Uppgiften kan inte ändras." };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -2113,7 +2114,7 @@ export async function addShopTodoAction(input: {
     return { ok: false, error: error?.message ?? "Kunde inte lägga till." };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true, id: data.id };
 }
 
@@ -2137,7 +2138,7 @@ export async function deleteShopTodoAction(input: {
     .is("done_at", null);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -2167,7 +2168,7 @@ export async function updateShopTodoAction(input: {
   if (error) return { ok: false, error: error.message };
   if (!data) return { ok: false, error: "Saken kan inte ändras." };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -2300,7 +2301,7 @@ export async function addCodingTodoAction(input: {
     return { ok: false, error: error?.message ?? "Kunde inte lägga till." };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true, id: data.id };
 }
 
@@ -2324,7 +2325,7 @@ export async function deleteCodingTodoAction(input: {
     .is("done_at", null);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -2354,7 +2355,7 @@ export async function updateCodingTodoAction(input: {
   if (error) return { ok: false, error: error.message };
   if (!data) return { ok: false, error: "Uppgiften kan inte ändras." };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -2749,7 +2750,7 @@ export async function completeWeeklyTaskAction(input: {
         .eq("user_id", user.id);
       if (error) return { ok: false, error: error.message };
       await keepOneOffOnCompletionWeek(supabase, user.id, input.taskId, input.weekStart);
-      revalidatePath("/", "layout");
+      revalidateApp();
       revalidatePath("/year", "page");
       revalidatePath("/month", "page");
       return { ok: true };
@@ -2989,7 +2990,7 @@ export async function completeWeeklyTaskAction(input: {
 
   await keepOneOffOnCompletionWeek(supabase, user.id, input.taskId, input.weekStart);
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };
@@ -3357,7 +3358,7 @@ export async function updateWeeklyTaskCompletionAction(input: {
     return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };
@@ -3471,7 +3472,7 @@ export async function uncompleteWeeklyTaskAction(input: {
       .eq("user_id", user.id);
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };
@@ -3551,7 +3552,7 @@ export async function toggleWeeklyTaskDoneAction(input: {
     }
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -3599,7 +3600,7 @@ export async function addWeeklyTaskChecklistItemAction(input: {
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -3625,7 +3626,7 @@ export async function updateWeeklyTaskChecklistItemAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -3687,7 +3688,7 @@ export async function toggleWeeklyTaskChecklistItemAction(input: {
     if (error) return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -3709,7 +3710,7 @@ export async function deleteWeeklyTaskChecklistItemAction(
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -3771,7 +3772,7 @@ export async function createMonthlyTaskAction(input: {
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -3845,7 +3846,7 @@ export async function createOneOffMonthlyTaskAction(input: {
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -3909,7 +3910,7 @@ export async function updateMonthlyTaskAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -3943,7 +3944,7 @@ export async function setMonthlyTaskEnabledAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -3962,7 +3963,7 @@ export async function archiveMonthlyTaskAction(id: string): Promise<ActionResult
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -4025,7 +4026,7 @@ async function upsertMonthlyBillSchedule(
     }
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -4105,7 +4106,7 @@ export async function setMonthlyBillAmountAction(input: {
     if (error) return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -4368,7 +4369,7 @@ export async function copyMonthPlanFromPreviousAction(input: {
     };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -4426,7 +4427,7 @@ export async function placeMonthlyBillFromWeekAction(input: {
       occasion: occasionRaw || null,
     });
     if (error) return { ok: false, error: error.message };
-    revalidatePath("/", "layout");
+    revalidateApp();
     return { ok: true };
   }
 
@@ -4450,7 +4451,7 @@ export async function placeMonthlyBillFromWeekAction(input: {
     .eq("is_instance", false);
 
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -4523,7 +4524,7 @@ export async function moveMonthlyTaskInstanceAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -4568,7 +4569,7 @@ export async function scheduleMonthlyTaskInstanceDayAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -4614,7 +4615,7 @@ export async function deleteMonthlyTaskInstanceAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -4668,7 +4669,7 @@ export async function addMonthlyTaskInstanceAction(input: {
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -4694,7 +4695,7 @@ export async function updateMonthlyTaskInstanceAction(input: {
     .eq("is_instance", true);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -4861,7 +4862,7 @@ export async function toggleMonthlyTaskDoneAction(input: {
   // One-off monthly tasks (single_month_start set) are kept once done so they
   // stay in the plan as a checked-off row and are recorded in the diary.
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -4923,7 +4924,7 @@ export async function saveMonthlyFinanceAction(input: {
     if (!toggleRes.ok) return toggleRes;
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -5000,7 +5001,7 @@ export async function setHabitCategoryAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -5036,7 +5037,7 @@ export async function setWeeklyTaskCategoryAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -5072,6 +5073,6 @@ export async function setMonthlyTaskCategoryAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

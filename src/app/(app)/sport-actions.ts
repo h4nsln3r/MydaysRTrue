@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import { ensureSportTemplate } from "@/lib/sport.server";
 import type { Weekday } from "@/lib/tasks";
@@ -104,7 +104,7 @@ export async function addSportPlacementAction(input: {
           .eq("id", orphan.id)
           .eq("user_id", user.id);
         if (updateError) return { ok: false, error: updateError.message };
-        revalidatePath("/", "layout");
+        revalidateApp();
         return { ok: true };
       }
 
@@ -117,7 +117,7 @@ export async function addSportPlacementAction(input: {
     return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -162,7 +162,7 @@ export async function moveSportPlacementAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -207,7 +207,7 @@ export async function deleteSportPlacementAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -242,7 +242,7 @@ export async function unplaceSportSessionAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -268,7 +268,7 @@ export async function updateSportDefaultWeekdayAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -305,7 +305,7 @@ export async function updateSportPlanAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -377,7 +377,7 @@ export async function completeSportSessionAction(input: {
     `sport-${existing.id}`,
   );
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -409,7 +409,7 @@ export async function uncompleteSportSessionAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -435,7 +435,7 @@ export async function resetSportWeekToDefaultsAction(
     .eq("week_start", weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -523,7 +523,7 @@ export async function createUserSportAction(input: {
   }
   if (!data) return { ok: false, error: "Kunde inte skapa sporten." };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true, id: data.id };
 }
 
@@ -557,7 +557,7 @@ export async function updateUserSportAction(input: {
     return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true, id: input.id };
 }
 
@@ -579,6 +579,6 @@ export async function archiveUserSportAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

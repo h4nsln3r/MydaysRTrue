@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import { ensureCardioTemplate } from "@/lib/cardio.server";
 import {
@@ -106,7 +106,7 @@ export async function addCardioPlacementAction(input: {
           .eq("id", orphan.id)
           .eq("user_id", user.id);
         if (updateError) return { ok: false, error: updateError.message };
-        revalidatePath("/", "layout");
+        revalidateApp();
         return { ok: true };
       }
 
@@ -119,7 +119,7 @@ export async function addCardioPlacementAction(input: {
     return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -164,7 +164,7 @@ export async function moveCardioPlacementAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -208,7 +208,7 @@ export async function deleteCardioPlacementAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -243,7 +243,7 @@ export async function unplaceCardioSessionAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -269,7 +269,7 @@ export async function updateCardioDefaultWeekdayAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -300,7 +300,7 @@ export async function updateCardioPlanAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -362,7 +362,7 @@ export async function completeCardioSessionAction(input: {
     `cardio-${existing.id}`,
   );
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -393,7 +393,7 @@ export async function uncompleteCardioSessionAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -419,6 +419,6 @@ export async function resetCardioWeekToDefaultsAction(
     .eq("week_start", weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import {
   collectDayFoodItems,
@@ -49,7 +49,7 @@ function isUuid(value: string): boolean {
 }
 
 function refreshFoodPages() {
-  revalidatePath("/", "layout");
+  revalidateApp();
 }
 
 export async function listSavedFoodsAction(): Promise<

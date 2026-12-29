@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import {
   GIG_RATING_MAX,
@@ -92,6 +93,7 @@ export async function createGigAction(input: {
   });
   if (error) return { ok: false, error: error.message };
 
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };
@@ -147,6 +149,7 @@ export async function updateGigAction(input: {
     .is("archived_at", null);
   if (error) return { ok: false, error: error.message };
 
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };
@@ -186,6 +189,7 @@ export async function markGigPlayedAction(input: {
     .is("played_at", null);
   if (error) return { ok: false, error: error.message };
 
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };
@@ -207,6 +211,7 @@ export async function resetGigPlayedAction(id: string): Promise<ActionResult> {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };
@@ -228,6 +233,7 @@ export async function archiveGigAction(id: string): Promise<ActionResult> {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { resetBathingWeekToDefaultsAction } from "@/app/(app)/bathing-actions";
 import { resetCardioWeekToDefaultsAction } from "@/app/(app)/cardio-actions";
 import { resetSportWeekToDefaultsAction } from "@/app/(app)/sport-actions";
@@ -100,7 +100,7 @@ async function placeGorShakeWeekAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -131,7 +131,7 @@ async function unplaceGorShakeWeekAction(input: {
     .eq("key", "gor_shake");
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -371,7 +371,7 @@ export async function reorderWeekPlanDayAction(input: {
   );
   if (!result.ok) return result;
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -471,7 +471,7 @@ export async function resetWeekPlanToDefaultsAction(
       .eq("week_start", weekStart);
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -497,6 +497,6 @@ export async function enableWeightWeekAction(
       .eq("week_start", weekStart);
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import {
   codingProjectVersionLabel,
   isCodingProjectStatus,
@@ -66,7 +67,7 @@ function parseProjectFields(input: {
 }
 
 function revalidateCoding() {
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
 }
 

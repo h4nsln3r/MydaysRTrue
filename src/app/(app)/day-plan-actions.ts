@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import { addDaysISO, isLocalISODate } from "@/lib/date";
 import { isSkippableDayPlanKey } from "@/lib/day-plan-skips";
@@ -107,7 +107,7 @@ export async function skipDayPlanItemAction(input: {
   );
   if (!postponed.ok) return postponed;
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -144,7 +144,7 @@ export async function unskipDayPlanItemAction(input: {
   );
   if (!restored.ok) return restored;
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -172,6 +172,6 @@ export async function reorderDayPlanAction(input: {
   );
   if (!result.ok) return result;
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

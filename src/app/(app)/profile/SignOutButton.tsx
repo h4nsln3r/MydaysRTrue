@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import { Button } from "@/components/Button/Button";
+import { clearAppPageCache } from "@/components/AppResume/AppResume";
 import { signOutAction } from "../actions";
 
 export function SignOutButton() {
@@ -9,7 +10,12 @@ export function SignOutButton() {
   return (
     <Button
       variant="outline"
-      onClick={() => startTransition(() => signOutAction())}
+      onClick={() =>
+        startTransition(async () => {
+          await clearAppPageCache();
+          await signOutAction();
+        })
+      }
       loading={pending}
     >
       Sign out

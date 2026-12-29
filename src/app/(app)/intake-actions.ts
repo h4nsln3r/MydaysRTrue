@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import {
   INTAKE_HAS_WATER,
@@ -156,7 +156,7 @@ export async function saveIntakeAction(input: {
     if (error) return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -213,6 +213,6 @@ export async function clearIntakeAction(input: {
     .eq("user_id", user.id)
     .eq("local_date", input.localDate)
     .eq("entry_id", `intake-${existing.id}`);
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

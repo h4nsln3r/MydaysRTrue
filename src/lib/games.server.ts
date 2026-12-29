@@ -34,11 +34,19 @@ export async function ensureDefaultUserGames(userId: string): Promise<void> {
   const supabase = await createClient();
   const { data: existing } = await supabase
     .from("user_games")
-    .select("id")
+    .select("id, archived_at, title, kind, icon")
     .eq("user_id", userId)
     .eq("key", "dnd")
     .maybeSingle();
   if (existing) {
+    if (
+      existing.archived_at == null &&
+      existing.title === "D&D" &&
+      existing.kind === "rpg" &&
+      existing.icon === "🐉"
+    ) {
+      return;
+    }
     await supabase
       .from("user_games")
       .update({ archived_at: null, title: "D&D", kind: "rpg", icon: "🐉" })

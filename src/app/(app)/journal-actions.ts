@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import type { JournalEntrySource } from "@/lib/journal";
 import { parseFoodMacros } from "@/lib/meal-log";
@@ -51,7 +51,7 @@ export async function addJournalEntryAction(input: {
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -104,7 +104,7 @@ export async function updateJournalEntryAction(input: {
     if (!result.ok) return result;
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -124,7 +124,7 @@ export async function deleteJournalEntryAction(id: string): Promise<ActionResult
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -152,6 +152,6 @@ export async function reorderJournalEntriesAction(input: {
   );
   if (!result.ok) return result;
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

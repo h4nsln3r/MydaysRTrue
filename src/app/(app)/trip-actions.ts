@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ActionResult {
@@ -12,7 +13,7 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const BODY_MAX = 2000;
 
 function revalidateTrip() {
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
 }
 

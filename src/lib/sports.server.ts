@@ -24,7 +24,7 @@ export async function ensureDefaultUserSports(userId: string): Promise<void> {
   const supabase = await createClient();
   const { data: existing } = await supabase
     .from("user_sports")
-    .select("id, key")
+    .select("id, key, archived_at, title, icon, sort_order")
     .eq("user_id", userId)
     .in(
       "key",
@@ -32,7 +32,7 @@ export async function ensureDefaultUserSports(userId: string): Promise<void> {
     );
 
   const byKey = new Map(
-    (existing ?? []).map((r) => [r.key, r.id] as const),
+    (existing ?? []).map((r) => [r.key, r] as const),
   );
   const toInsert: Array<{
     user_id: string;
@@ -43,8 +43,16 @@ export async function ensureDefaultUserSports(userId: string): Promise<void> {
   }> = [];
 
   for (const preset of DEFAULT_USER_SPORTS) {
-    const id = byKey.get(preset.key);
-    if (id) {
+    const row = byKey.get(preset.key);
+    if (row) {
+      if (
+        row.archived_at == null &&
+        row.title === preset.title &&
+        row.icon === preset.icon &&
+        row.sort_order === preset.sortOrder
+      ) {
+        continue;
+      }
       await supabase
         .from("user_sports")
         .update({
@@ -53,7 +61,7 @@ export async function ensureDefaultUserSports(userId: string): Promise<void> {
           icon: preset.icon,
           sort_order: preset.sortOrder,
         })
-        .eq("id", id)
+        .eq("id", row.id)
         .eq("user_id", userId);
     } else {
       toInsert.push({

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import {
   gymWarmupOtherError,
@@ -85,7 +85,7 @@ export async function moveGymSessionAction(input: {
     if (error) return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -113,7 +113,7 @@ export async function unplaceGymSessionAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -140,7 +140,7 @@ export async function updateGymDefaultWeekdayAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -204,7 +204,7 @@ export async function completeGymSessionAction(input: {
     `gym-${existing.id}`,
   );
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -254,7 +254,7 @@ export async function updateGymSessionNoteAction(input: {
     `gym-${existing.id}`,
   );
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -287,7 +287,7 @@ export async function uncompleteGymSessionAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -338,6 +338,6 @@ export async function resetGymWeekToDefaultsAction(
     }
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 
 import { todayLocalISO } from "@/lib/date";
 import {
@@ -39,6 +40,7 @@ export async function saveDiaryAnswerAction(
   if (!auth.ok) return auth;
   const result = await saveDiaryAnswer(auth.userId, question, answer);
   if (!result.ok) return result;
+  revalidateApp();
   revalidatePath("/ask", "page");
   return result;
 }
@@ -50,6 +52,7 @@ export async function deleteDiaryAnswerAction(
   if (!auth.ok) return auth;
   const result = await deleteDiaryAnswer(auth.userId, id);
   if (!result.ok) return result;
+  revalidateApp();
   revalidatePath("/ask", "page");
   return result;
 }

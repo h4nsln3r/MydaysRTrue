@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import {
   GAME_KIND_ICON,
   isGameKind,
@@ -15,7 +15,7 @@ export interface ActionResult {
 }
 
 function revalidateGames() {
-  revalidatePath("/", "layout");
+  revalidateApp();
 }
 
 function parseGameFields(input: { title: string; kind?: string; icon?: string }):

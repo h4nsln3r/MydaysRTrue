@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import {
   completionJournalBody,
@@ -175,7 +176,7 @@ export async function updateDayCompletionAction(input: {
     journalAdded = true;
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/week", "page");
   revalidatePath("/month", "page");

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import { isUserOnLeave } from "@/lib/leave.server";
 import { isWorkKind, isWorkday, workNeedsEnd, type WorkKind } from "@/lib/work";
@@ -74,7 +74,7 @@ export async function logWorkStartAction(input: {
   );
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -131,7 +131,7 @@ export async function logWorkEndAction(input: {
     .eq("local_date", input.localDate);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -177,6 +177,6 @@ export async function updateWorkNotesAction(input: {
     .eq("local_date", input.localDate);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

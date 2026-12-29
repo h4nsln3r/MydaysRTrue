@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { addDaysISO, isLocalISODate, todayLocalISO } from "@/lib/date";
@@ -69,7 +70,7 @@ export async function logWaterAction(input: {
 
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -105,7 +106,7 @@ export async function updateWaterLogAction(input: {
 
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -123,7 +124,7 @@ export async function deleteWaterLogAction(id: string): Promise<LogWaterResult> 
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -235,7 +236,7 @@ export async function setHabitStatusAction(input: {
     if (pinErr) return { ok: false, error: pinErr.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -278,7 +279,7 @@ export async function skipGorShakeDayAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -397,7 +398,7 @@ export async function createHabitAction(input: {
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -416,7 +417,7 @@ export async function archiveHabitAction(habitId: string): Promise<ActionResult>
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -452,7 +453,7 @@ export async function reorderHabitsAction(
     if (error) return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -641,7 +642,7 @@ export async function saveSnackAction(input: {
     .eq("user_id", user.id)
     .eq("local_date", input.localDate)
     .or(`entry_id.eq.snack-${input.slot},entry_id.like.snack-${input.slot}-%`);
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -693,7 +694,7 @@ export async function clearSnackAction(input: {
     .eq("user_id", user.id)
     .eq("local_date", input.localDate)
     .or(`entry_id.eq.snack-${input.slot},entry_id.like.snack-${input.slot}-%`);
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -717,7 +718,7 @@ export async function setHabitEnabledAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -807,7 +808,7 @@ export async function updateHabitAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -856,7 +857,7 @@ export async function setHabitVisibilityAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -925,7 +926,7 @@ export async function setHabitPartVisibilityAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -979,7 +980,7 @@ export async function updateDailyTrackerGoalsAction(input: {
     .eq("id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1058,7 +1059,7 @@ export async function saveDailyActivityAction(input: {
     if (error) return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1077,7 +1078,7 @@ export async function restoreHabitAction(habitId: string): Promise<ActionResult>
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1431,7 +1432,7 @@ export async function saveMealAction(input: {
     }
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1499,7 +1500,7 @@ export async function clearMealAction(input: {
     .eq("local_date", input.localDate)
     .eq("entry_id", `meal-${existing.id}`);
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1536,7 +1537,7 @@ export async function saveMealPlanAction(input: {
       .eq("local_date", input.localDate)
       .eq("meal", input.meal);
     if (error) return { ok: false, error: error.message };
-    revalidatePath("/", "layout");
+    revalidateApp();
     return { ok: true };
   }
 
@@ -1552,7 +1553,7 @@ export async function saveMealPlanAction(input: {
   );
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -1631,6 +1632,6 @@ export async function eatMealBoxAction(input: {
     return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }

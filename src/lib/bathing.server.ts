@@ -77,6 +77,14 @@ export async function ensureBadTemplate(
     .is("archived_at", null)
     .maybeSingle();
   if (canonical) {
+    const { data: leftovers } = await supabase
+      .from("bathing_session_templates")
+      .select("id")
+      .eq("user_id", userId)
+      .like("key", "bad_%")
+      .is("archived_at", null)
+      .limit(1);
+    if (!leftovers?.length) return { id: canonical.id };
     canonicalId = canonical.id;
   }
 

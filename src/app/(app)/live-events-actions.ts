@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import {
   LIVE_RATING_MAX,
@@ -96,7 +97,7 @@ export async function createLiveEventAction(input: {
     return { ok: false, error: error?.message ?? "Kunde inte lägga till." };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true, id: created.id };
@@ -158,7 +159,7 @@ export async function updateLiveEventAction(input: {
     .is("archived_at", null);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };
@@ -216,7 +217,7 @@ export async function attendLiveEventAction(input: {
     .is("attended_at", null);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };
@@ -246,7 +247,7 @@ export async function resetLiveEventAttendanceAction(
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };
@@ -268,7 +269,7 @@ export async function archiveLiveEventAction(id: string): Promise<ActionResult> 
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };

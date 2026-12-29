@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import { bathingWaterTempError, type BathingKey } from "@/lib/bathing";
 import { clearPlacementJournalEdit } from "@/lib/journal.server";
@@ -102,7 +102,7 @@ export async function addBathingPlacementAction(input: {
       .eq("id", orphan.id)
       .eq("user_id", user.id);
     if (error) return { ok: false, error: error.message };
-    revalidatePath("/", "layout");
+    revalidateApp();
     return { ok: true };
   }
 
@@ -132,14 +132,14 @@ export async function addBathingPlacementAction(input: {
           .eq("id", existing.id)
           .eq("user_id", user.id);
         if (updateError) return { ok: false, error: updateError.message };
-        revalidatePath("/", "layout");
+        revalidateApp();
         return { ok: true };
       }
     }
     return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -193,7 +193,7 @@ export async function logExtraBathAction(input: {
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -238,7 +238,7 @@ export async function moveBathingPlacementAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -275,7 +275,7 @@ export async function deleteBathingPlacementAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -300,7 +300,7 @@ export async function unplaceBathingSessionAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -326,7 +326,7 @@ export async function updateBathingDefaultWeekdayAction(input: {
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -393,7 +393,7 @@ export async function completeBathingSessionAction(input: {
     `bathing-${placement.id}`,
   );
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -424,7 +424,7 @@ export async function uncompleteBathingSessionAction(input: {
     .eq("week_start", input.weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 
@@ -448,7 +448,7 @@ export async function resetBathingWeekToDefaultsAction(
     .eq("week_start", weekStart);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { ok: true };
 }
 

@@ -92,7 +92,17 @@ export async function ensureCardioTemplate(
     .eq("key", "cardio")
     .is("archived_at", null)
     .maybeSingle();
-  if (canonical) canonicalId = canonical.id;
+  if (canonical) {
+    const { data: leftovers } = await supabase
+      .from("cardio_session_templates")
+      .select("id")
+      .eq("user_id", userId)
+      .in("key", ["running", "cycling", "swimming"])
+      .is("archived_at", null)
+      .limit(1);
+    if (!leftovers?.length) return { id: canonical.id };
+    canonicalId = canonical.id;
+  }
 
   if (!canonicalId) {
     const { data: archived } = await supabase

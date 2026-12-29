@@ -1,5 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import { isQuickAddWeeklyTask } from "@/lib/day-quick-add";
+import { cachedRead } from "@/lib/read-cache.server";
 import { createClient } from "@/lib/supabase/server";
 import { addDaysISO, DISPLAY_TIMEZONE, isoWeekdayFromLocalISO, parseLocalISO, todayLocalISO, weekStartISO } from "@/lib/date";
 import {
@@ -88,7 +90,7 @@ function rowToCategory(r: CategoryRow): TaskCategory {
 }
 
 /** One-off tasks can be filed under Work. Created once per user. */
-async function ensureWorkCategory(userId: string): Promise<void> {
+const ensureWorkCategory = cache(async (userId: string): Promise<void> => {
   const supabase = await createClient();
   const { data: existing } = await supabase
     .from("task_categories")
@@ -108,7 +110,7 @@ async function ensureWorkCategory(userId: string): Promise<void> {
     sort_order: 6,
   });
   if (error && error.code !== "23505") return;
-}
+});
 
 /** All active categories for the user, optionally filtered by scope. */
 export async function getCategories(
@@ -641,10 +643,41 @@ async function backfillMusicActivityFromLegacyKeys(
  * Promote legacy numbered slots (dev_code_1/2, …) into one repeatable task
  * and archive leftovers — same idea as bathing ensureBadTemplate.
  */
-export async function ensureRepeatableWeeklyTasks(
+async function repeatableWeeklyTasksReady(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+): Promise<boolean> {
+  const canonicalKeys = REPEATABLE_CANONICAL.map((spec) => spec.key);
+  const [{ data: canonicalRows }, { data: leftoverRows }] = await Promise.all([
+    supabase
+      .from("weekly_tasks")
+      .select("key")
+      .eq("user_id", userId)
+      .in("key", canonicalKeys)
+      .is("archived_at", null),
+    supabase
+      .from("weekly_tasks")
+      .select("id")
+      .eq("user_id", userId)
+      .is("archived_at", null)
+      .or(
+        "key.like.dev_code_%,key.like.home_stadning_%,key.like.home_handla_%,key.like.home_projekt_%,key.like.life_ring_%,key.like.music_%,key.eq.dev_learn,key.eq.dev_friend",
+      )
+      .limit(1),
+  ]);
+
+  const have = new Set((canonicalRows ?? []).map((row) => row.key));
+  return (
+    canonicalKeys.every((key) => have.has(key)) && (leftoverRows ?? []).length === 0
+  );
+}
+
+async function ensureRepeatableWeeklyTasksImpl(
   userId: string,
 ): Promise<void> {
   const supabase = await createClient();
+  if (await repeatableWeeklyTasksReady(supabase, userId)) return;
+
   await backfillMusicActivityFromLegacyKeys(supabase, userId);
 
   for (const spec of REPEATABLE_CANONICAL) {
@@ -791,6 +824,8 @@ export async function ensureRepeatableWeeklyTasks(
     }
   }
 }
+
+export const ensureRepeatableWeeklyTasks = cache(ensureRepeatableWeeklyTasksImpl);
 
 export async function getWeeklyTasks(userId: string): Promise<WeeklyTask[]> {
   await ensureRepeatableWeeklyTasks(userId);
@@ -953,7 +988,7 @@ async function pinCompletedOneOffsToTheirCompletionWeek(
   }
 }
 
-async function ensureGameWeeklyTask(userId: string): Promise<void> {
+const ensureGameWeeklyTask = cache(async (userId: string): Promise<void> => {
   const supabase = await createClient();
   await ensureDefaultUserGames(userId);
 
@@ -966,6 +1001,17 @@ async function ensureGameWeeklyTask(userId: string): Promise<void> {
     .eq("user_id", userId)
     .eq("key", "game")
     .maybeSingle();
+
+  if (canonical && !canonical.archived_at) {
+    const { data: legacyReady } = await supabase
+      .from("weekly_tasks")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("key", "game_dnd")
+      .is("archived_at", null)
+      .maybeSingle();
+    if (!legacyReady) return;
+  }
 
   const { data: legacy } = await supabase
     .from("weekly_tasks")
@@ -1051,7 +1097,7 @@ async function ensureGameWeeklyTask(userId: string): Promise<void> {
     default_weekday: null,
     weekly_goal: 1,
   });
-}
+});
 
 /** On-hold one-off with no weekday, shown on later weeks without re-pinning it. */
 function forwardHoldPlacement(taskId: string, weekStart: string): WeeklyPlacement {
@@ -1213,35 +1259,40 @@ async function keepOneOffsOnChosenFutureDay(userId: string): Promise<void> {
   }
 }
 
-const weekSummaryInflight = new Map<string, Promise<WeekSummary>>();
-
 export function getWeekSummary(
   userId: string,
   weekStart: string,
 ): Promise<WeekSummary> {
-  const key = `${userId}\0${weekStart}`;
-  const existing = weekSummaryInflight.get(key);
-  if (existing) return existing;
-  const promise = loadWeekSummary(userId, weekStart).finally(() => {
-    if (weekSummaryInflight.get(key) === promise) {
-      weekSummaryInflight.delete(key);
-    }
-  });
-  weekSummaryInflight.set(key, promise);
-  return promise;
+  return cachedRead(`week-summary:${userId}:${weekStart}`, () =>
+    loadWeekSummary(userId, weekStart),
+  );
 }
+
+const weekRepairAt = new Map<string, number>();
+const WEEK_REPAIR_TTL_MS = 10 * 60_000;
+
+const prepareWeekSummaryReads = cache(
+  async (userId: string, weekStart: string): Promise<void> => {
+    const repairKey = `${userId}:${weekStartISO(parseLocalISO(todayLocalISO()))}`;
+    const lastRepair = weekRepairAt.get(repairKey) ?? 0;
+    if (Date.now() - lastRepair > WEEK_REPAIR_TTL_MS) {
+      await repairMisplacedOneOffWeekPins(userId);
+      await keepOneOffsOnChosenFutureDay(userId);
+      await pinCompletedOneOffsToTheirCompletionWeek(userId);
+      weekRepairAt.set(repairKey, Date.now());
+    }
+    await carryOverIncompleteOneOffTasks(userId, weekStart);
+    await ensureRepeatableWeeklyTasks(userId);
+    await ensureGameWeeklyTask(userId);
+    await ensureWorkCategory(userId);
+  },
+);
 
 async function loadWeekSummary(
   userId: string,
   weekStart: string,
 ): Promise<WeekSummary> {
-  await repairMisplacedOneOffWeekPins(userId);
-  await keepOneOffsOnChosenFutureDay(userId);
-  await carryOverIncompleteOneOffTasks(userId, weekStart);
-  await pinCompletedOneOffsToTheirCompletionWeek(userId);
-  await ensureRepeatableWeeklyTasks(userId);
-  await ensureGameWeeklyTask(userId);
-  await ensureWorkCategory(userId);
+  await prepareWeekSummaryReads(userId, weekStart);
 
   const weekEnd = addDaysISO(weekStart, 6);
   const supabase = await createClient();
@@ -1826,14 +1877,7 @@ async function ensureDefaultMonthlyFest(
     .eq("key", FEST_TASK_KEY)
     .is("archived_at", null)
     .maybeSingle();
-  if (existing) {
-    await supabase
-      .from("monthly_tasks")
-      .update({ is_repeatable: true, enabled: true, archived_at: null })
-      .eq("id", existing.id)
-      .eq("user_id", userId);
-    return;
-  }
+  if (existing) return;
 
   const { data: life } = await supabase
     .from("task_categories")
@@ -1996,12 +2040,22 @@ async function repairMonthlySavingsTaskLabels(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
 ): Promise<void> {
-  for (const [key, meta] of Object.entries(SAVINGS_TRANSFER_TASKS)) {
+  const keys = Object.keys(SAVINGS_TRANSFER_TASKS);
+  const { data } = await supabase
+    .from("monthly_tasks")
+    .select("id, key, title, notes")
+    .eq("user_id", userId)
+    .in("key", keys);
+
+  for (const row of data ?? []) {
+    const meta = row.key ? SAVINGS_TRANSFER_TASKS[row.key as keyof typeof SAVINGS_TRANSFER_TASKS] : null;
+    if (!meta) continue;
+    if (row.title === meta.title && row.notes === meta.notes) continue;
     await supabase
       .from("monthly_tasks")
       .update({ title: meta.title, notes: meta.notes })
-      .eq("user_id", userId)
-      .eq("key", key);
+      .eq("id", row.id)
+      .eq("user_id", userId);
   }
 }
 
@@ -2151,16 +2205,30 @@ export async function getYearSavingsTransfers(
  * Returns all active monthly tasks merged with their completion row for the
  * given month. Tasks without a row are "untouched" this month.
  */
-export async function getMonthTaskSummary(
-  userId: string,
-  monthStart: string,
-): Promise<MonthSummaryTasks> {
+const prepareMonthTaskReads = cache(async (userId: string): Promise<void> => {
   const supabase = await createClient();
   await repairDuplicateMonthlyTasks(supabase, userId);
   await repairMonthlySavingsTaskLabels(supabase, userId);
   await repairAmountCompletionsMissingDone(userId);
   await ensureDefaultMonthlyFest(supabase, userId);
   await ensureWorkCategory(userId);
+});
+
+export async function getMonthTaskSummary(
+  userId: string,
+  monthStart: string,
+): Promise<MonthSummaryTasks> {
+  return cachedRead(`month-tasks:${userId}:${monthStart}`, () =>
+    loadMonthTaskSummary(userId, monthStart),
+  );
+}
+
+async function loadMonthTaskSummary(
+  userId: string,
+  monthStart: string,
+): Promise<MonthSummaryTasks> {
+  const supabase = await createClient();
+  await prepareMonthTaskReads(userId);
   const [tasksRes, completionsRes, catsRes, financeRes] = await Promise.all([
     supabase
       .from("monthly_tasks")
@@ -2233,11 +2301,17 @@ export async function getMonthlyBillsForWeek(
   userId: string,
   weekStart: string,
 ): Promise<MonthlyBillsWeekContext> {
+  return cachedRead(`month-bills-week:${userId}:${weekStart}`, () =>
+    loadMonthlyBillsForWeek(userId, weekStart),
+  );
+}
+
+async function loadMonthlyBillsForWeek(
+  userId: string,
+  weekStart: string,
+): Promise<MonthlyBillsWeekContext> {
   const supabase = await createClient();
-  await repairDuplicateMonthlyTasks(supabase, userId);
-  await repairMonthlySavingsTaskLabels(supabase, userId);
-  await repairAmountCompletionsMissingDone(userId);
-  await ensureDefaultMonthlyFest(supabase, userId);
+  await prepareMonthTaskReads(userId);
   const weekDates = Array.from({ length: 7 }, (_, i) => addDaysISO(weekStart, i));
   const monthStarts = [...new Set(weekDates.map((d) => `${d.slice(0, 7)}-01`))];
   const oneOffFilter = monthStarts.map((m) => `single_month_start.eq.${m}`).join(",");

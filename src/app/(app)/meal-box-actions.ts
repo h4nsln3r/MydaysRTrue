@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import {
   addMealBoxStockEntry,
@@ -11,7 +12,7 @@ import {
 type ActionResult = { ok: true } | { ok: false; error: string };
 
 function revalidateMealViews() {
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/profile/meal-boxes");
   revalidatePath("/week");
 }

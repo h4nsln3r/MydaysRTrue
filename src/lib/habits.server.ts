@@ -1,4 +1,5 @@
 import "server-only";
+import { cachedRead } from "@/lib/read-cache.server";
 import { createClient } from "@/lib/supabase/server";
 import { addDaysISO, isoWeekdayFromLocalISO, todayLocalISO } from "@/lib/date";
 import {
@@ -508,6 +509,15 @@ export async function getHabits(userId: string): Promise<Habit[]> {
  * meals (3 yes / 2 half / 0-1 no). For future days status is always null.
  */
 export async function getDailyHabits(
+  userId: string,
+  localDate: string,
+): Promise<DailyHabit[]> {
+  return cachedRead(`daily-habits:${userId}:${localDate}`, () =>
+    loadDailyHabits(userId, localDate),
+  );
+}
+
+async function loadDailyHabits(
   userId: string,
   localDate: string,
 ): Promise<DailyHabit[]> {

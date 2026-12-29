@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import {
   MEDIA_RATING_MAX,
@@ -195,7 +196,7 @@ export async function createMediaItemAction(input: {
     .single();
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   return { ok: true, id: data.id };
 }
@@ -316,7 +317,7 @@ export async function updateMediaItemAction(input: {
     .is("archived_at", null);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   return { ok: true };
 }
@@ -381,7 +382,7 @@ export async function updateMediaItemReviewAction(input: {
     .is("archived_at", null);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/week", "page");
   return { ok: true };
@@ -410,7 +411,7 @@ export async function updateMediaItemRatingAction(input: {
     .is("archived_at", null);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   return { ok: true };
 }
@@ -431,7 +432,7 @@ export async function archiveMediaItemAction(id: string): Promise<ActionResult> 
     .eq("user_id", user.id);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   return { ok: true };
 }
@@ -558,7 +559,7 @@ export async function saveMediaDailyLogAction(input: {
       .is("completed_on", null);
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/week", "page");
   return { ok: true, justCompleted };
@@ -591,7 +592,7 @@ export async function clearMediaDailyLogAction(
   const { error } = await query;
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   revalidatePath("/month", "page");
   return { ok: true };
@@ -706,7 +707,7 @@ export async function saveMediaOtherLogAction(input: {
     return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/week", "page");
   revalidatePath("/month", "page");
   revalidatePath("/year", "page");
@@ -745,7 +746,7 @@ export async function clearMediaOtherLogAction(id: string): Promise<ActionResult
     if (error) return { ok: false, error: error.message };
   }
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/week", "page");
   revalidatePath("/month", "page");
   revalidatePath("/year", "page");

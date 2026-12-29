@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ProfileFormState {
@@ -38,6 +38,6 @@ export async function updateProfileAction(
 
   if (error) return { error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   return { message: "Saved." };
 }

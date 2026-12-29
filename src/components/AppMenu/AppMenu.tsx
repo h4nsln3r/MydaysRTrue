@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { signOutAction } from "@/app/(app)/actions";
+import { clearAppPageCache } from "@/components/AppResume/AppResume";
 import { useNavPending } from "@/components/NavProgress/NavProgress";
 import { PeriodBadge } from "@/components/PeriodBadge/PeriodBadge";
 import { WeekDayJump } from "@/components/WeekDayJump/WeekDayJump";
@@ -459,7 +460,12 @@ function SignOutItem() {
         .join(" ")}
       role="menuitem"
       disabled={pending}
-      onClick={() => startTransition(() => signOutAction())}
+      onClick={() =>
+        startTransition(async () => {
+          await clearAppPageCache();
+          await signOutAction();
+        })
+      }
     >
       {pending ? "Loggar ut…" : "Logga ut"}
     </button>

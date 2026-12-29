@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateApp } from "@/lib/revalidate-app";
 import { createClient } from "@/lib/supabase/server";
 import { isLeaveKind, LEAVE_TITLE_MAX, type LeaveKind } from "@/lib/leave";
 
@@ -80,7 +81,7 @@ export async function createLeavePeriodAction(input: {
   });
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   return { ok: true };
 }
@@ -129,7 +130,7 @@ export async function updateLeavePeriodAction(input: {
     .is("archived_at", null);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   return { ok: true };
 }
@@ -151,7 +152,7 @@ export async function archiveLeavePeriodAction(id: string): Promise<ActionResult
     .is("archived_at", null);
   if (error) return { ok: false, error: error.message };
 
-  revalidatePath("/", "layout");
+  revalidateApp();
   revalidatePath("/year", "page");
   return { ok: true };
 }
